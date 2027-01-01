@@ -6,18 +6,20 @@ const G = (() => {
   // Level Two (Claude's numbers): Captain Cyclone has 25 lives; wind is how hard gusts push; twisterSpeed is how fast the tornado chases.
   // the designer's rules: robbers have 1 life, robots 3; fists take 1, the cardboard sword 2, guns 5. The boss has bossBars x bossBar lives.
   const RULES = { hearts: 10, lives: { crook: 1, robot: 3, drone: 3, launcher: 3, glider: 1, guard: 3, bomber: 1, saucer: 3 }, bossBar: 10, fists: 1, sword: 2, gun: 5, sling: 2, stomp: 2, deflect: 5, gunShots: 4, disguise: 720, bossBars: 2, cyclone: 25, clank: 26, furnace: 28, final: 50, shell: 3, wind: .55, twisterSpeed: 1.3 };
+  // Hard (the designer's rule): half the hearts, and every enemy and boss has double the lives and fires double the projectiles
+  const tough = () => run && run.hard ? 2 : 1;
   const SPEED = { run: 1.75, walk: 1.25, sneak: .75 }; // pixels a step; jumps always carry at running speed, so every gap works in both modes
   // Suits of armor: beat this many of a kind of villain and the suit drops. Hearts add together.
   const SUITS = [{ id: 'iron', name: 'Iron armor', kind: 'crooks', need: 1, hearts: 3 }, { id: 'gold', name: 'Gold armor', kind: 'robots', need: 1, hearts: 5 }, { id: 'diamond', name: 'Diamond armor', kind: 'crooks', need: 10, hearts: 8 }, { id: 'titanium', name: 'Titanium armor', kind: 'robots', need: 10, hearts: 13 }];
   const WEAPONS = { fists: 'Fists', sword: 'Cardboard sword', sling: 'Slingshot', gun: 'Gun' };
   const low = mk(W, H), g = low.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let L, bg, land, day, dark, wx = {}, movers = [], clock = 0, crumbs = {}, view, out, state = 'title', p, foes, items, shots, fx, words, toy, warn, boss, cam = 0, shake = 0, freeze = 0, t = 0, amb = 0, arena = false, wonT = 0, msg = null;
+  let L, bg, land, day, dark, wx = {}, movers = [], clock = 0, crumbs = {}, view, out, state = 'title', p, foes, items, shots, echo = [], fx, words, toy, warn, boss, cam = 0, shake = 0, freeze = 0, t = 0, amb = 0, arena = false, wonT = 0, msg = null;
   let run = null; // everything that is saved
   let cursor = null, mouse = null; // cursor: where the mouse points, in screen pixels. mouse: the same during play; null on touch screens or when the mouse leaves the page, which aims straight ahead
   const keys = {}, hit = {};
   const on = {}; // hooks the page fills in: hud, over, won, hint
-  const newRun = name => ({ name, level: 0, cp: 0, weapons: ['fists', 'sword'], cur: 'sword', ammo: 0, boots: false, toys: 0, robotBox: 0, maskHat: 0, taken: [], scraps: 0, kos: 0, hurts: 0, time: 0, armor: [], suits: [], crooks: 0, robots: 0, walk: false });
+  const newRun = name => ({ name, level: 0, cp: 0, weapons: ['fists', 'sword'], cur: 'sword', ammo: 0, boots: false, toys: 0, robotBox: 0, maskHat: 0, taken: [], scraps: 0, kos: 0, hurts: 0, time: 0, armor: [], suits: [], crooks: 0, robots: 0, walk: false, hard: false });
 
   // what the hero brings into a level: his gear from the last one, or a starter bag if he jumps straight in
   const kit = (name, level, old) => { const r = Object.assign(newRun(name), { level }); if (!level) return r;
@@ -28,12 +30,12 @@ const G = (() => {
   function loadLevel(i) { L = LEVELS[i]; L.base ??= L.map.map(r => r.slice()); L.map = L.base.map(r => r.slice()); day ||= ART.meadow(W, H); L.land ||= ART.terrain(L, T); land = L.land; bg = L.theme ? L.sky ||= ART[L.theme](W, H, day) : day; dark = null; if (L.storm) { bg = L.sky ||= ART.storm(W, H, day); dark = L.dark ||= ART.dusk(land, '#7482b4'); } SND.level(i); L.total ??= L.spawns.filter(s => s.t === 'scrap').length; }
   const SIZE = { robot: [14, 22], drone: [14, 22], crook: [12, 22], launcher: [14, 13], glider: [12, 22], guard: [14, 23], bomber: [12, 22], saucer: [26, 13] }, crooked = f => f.t === 'crook' || f.t === 'glider' || f.t === 'bomber';
   function populate() {
-    foes = []; items = []; shots = []; fx = []; words = []; toy = null; warn = null; boss = null; arena = false; amb = 120; wx = { mode: 'still', n: 120, dir: 1, push: 0, zap: 150, strikes: [], flash: 0, tor: null, chased: false, clear: 0, calm: false };
+    foes = []; items = []; shots = []; echo = []; fx = []; words = []; toy = null; warn = null; boss = null; arena = false; amb = 120; wx = { mode: 'still', n: 120, dir: 1, push: 0, zap: 150, strikes: [], flash: 0, tor: null, chased: false, clear: 0, calm: false };
     movers = (L.movers || []).map(([x, y, x2, y2, n, time]) => ({ a: [x * T, y * T], b: [x2 * T, y2 * T], w: n * T, h: 9, time, x: x * T, y: y * T, dx: 0, dy: 0 })); clock = 0;
     for (const k in crumbs) { const [x, y] = k.split(','); if (L.base[y]?.[x] === 4) L.map[y][x] = 4; } crumbs = {};
     for (const id of run.taken) if (id[0] === '#') { const [x, y] = id.slice(1).split(','); L.map[y][x] = 0; }
     for (const s of L.spawns) {
-      if (SIZE[s.t]) { const [w, h] = SIZE[s.t]; foes.push({ t: s.t, x: s.x * T + 8 - w / 2, y: s.y * T - h, hx: s.x * T, hy: s.y * T - h, w, h, vx: 0, vy: 0, dir: -1, hp: RULES.lives[s.t], hurt: 0, alert: 0, mad: 0, cd: 60 + s.x % 5 * 12, t0: s.x * 37, stun: 0, shield: s.t === 'guard' }); }
+      if (SIZE[s.t]) { const [w, h] = SIZE[s.t]; foes.push({ t: s.t, x: s.x * T + 8 - w / 2, y: s.y * T - h, hx: s.x * T, hy: s.y * T - h, w, h, vx: 0, vy: 0, dir: -1, hp: RULES.lives[s.t] * tough(), hurt: 0, alert: 0, mad: 0, cd: 60 + s.x % 5 * 12, t0: s.x * 37, stun: 0, shield: s.t === 'guard' }); }
       else if (!run.taken.includes(s.id)) items.push({ t: s.t, id: s.id, must: s.must, x: s.x * T + 8, y: s.y * T - 7, vy: 0, fixed: true });
     }
   }
@@ -43,7 +45,7 @@ const G = (() => {
     p = { x: c[0] * T + 3, y: c[1] * T - 22, w: 10, h: 22, vx: 0, vy: 0, dir: 1, ground: false, coyote: 0, buf: 0, air: 0, crouch: false, hidden: false, hp: maxHp(), inv: 60, atk: 0, cd: 0, dis: null, disT: 0, drop: 0, dead: 0, safe: [c[0] * T + 3, c[1] * T - 22], step: 0, struck: null, seen: false }; on.hint?.(null);
     cam = clamp(p.x - 150, 0, L.w * T - W);
   }
-  const maxHp = () => RULES.hearts + run.armor.length + SUITS.reduce((n, s) => n + (run.suits.includes(s.id) ? s.hearts : 0), 0), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const maxHp = () => Math.ceil((RULES.hearts + run.armor.length + SUITS.reduce((n, s) => n + (run.suits.includes(s.id) ? s.hearts : 0), 0)) / tough()), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   function begin(save) { run = Object.assign(newRun(save.name), save); loadLevel(run.level); populate(); placePlayer(); state = 'play'; SND.music(true); if (!run.cp) say(L.intro, 170); hud(); }
   const say = (s, n = 110) => { msg = { s, n }; };
 
@@ -146,7 +148,7 @@ const G = (() => {
       for (let x = Math.floor(r.x / T); x <= Math.floor((r.x + r.w) / T); x++) for (let y = Math.floor(r.y / T); y <= Math.floor((r.y + r.h) / T); y++) breakCrate(x, y);
     }
     L.checkpoints.forEach((c, i) => { if (i + 1 > run.cp && p.x > c[0] * T) { run.cp = i + 1; p.hp = Math.min(maxHp(), p.hp + 2); SND.play('check'); word('Checkpoint', c[0] * T + 8, c[1] * T - 40, '#ffd23f'); hud(); on.save?.(run); } });
-    if (!arena && L.arena && !boss && p.x > L.arena.trigger * T) { arena = true; const [x, y] = L.arena.boss; const kind = L.arena.kind, h = { baron: 41, cyclone: 34, clank: 42, furnace: 44, final: 100 }[kind]; boss = { t: 'boss', kind: L.arena.kind, x: x * T - 14, y: -40, floor: y * T - h, w: 28, h, max: RULES[kind] || RULES.bossBar * RULES.bossBars, vx: 0, vy: 0, dir: -1, hurt: 0, mode: 'drop', n: 0, last: '' }; boss.hp = boss.max; shots = []; warn = null; SND.music(true, true); say(L.arena.name + '!', 120); }
+    if (!arena && L.arena && !boss && p.x > L.arena.trigger * T) { arena = true; const [x, y] = L.arena.boss; const kind = L.arena.kind, h = { baron: 41, cyclone: 34, clank: 42, furnace: 44, final: 100 }[kind]; boss = { t: 'boss', kind: L.arena.kind, x: x * T - 14, y: -40, floor: y * T - h, w: 28, h, max: (RULES[kind] || RULES.bossBar * RULES.bossBars) * tough(), vx: 0, vy: 0, dir: -1, hurt: 0, mode: 'drop', n: 0, last: '' }; boss.hp = boss.max; shots = []; warn = null; SND.music(true, true); say(L.arena.name + '!', 120); }
   }
 
   // ---- villains ----
@@ -253,12 +255,12 @@ const G = (() => {
     if (b.mode === 'drop') { b.air = Math.max(0, b.air - 4); pose(0); if (!b.air) { b.sq = 34; SND.play('slam'); shake = 12; go('walk'); } }
     else if (b.mode === 'walk') { pose(4 + Math.sin(b.n / 7) * 4); b.dir = Math.sign(d) || 1; b.x += b.dir * (half ? .75 : .5); if (b.n > (half ? 34 : 48)) go(next()); }
     else if (b.mode === 'rain') { // shells rain on the whole room except one lane near the hero; the floor glows where they land
-      pose(6); tilt(-1.1); const T1 = 92, N = half ? 44 : 32; if (b.n === 1) { const wide = R0 + b.w - L0, c = clamp(mid(p) - L0 + (Math.random() < .5 ? -1 : 1) * (30 + Math.random() * 30), 24, wide - 24); b.drops = []; while (b.drops.length < N) { const x = 6 + Math.random() * (wide - 12); if (Math.abs(x - c) > 24) b.drops.push(L0 + x); } }
-      if (b.n >= 40 && (b.n - 40) % 3 === 0 && b.drops.length) { const s = b.drops.length % 2 ? 1 : -1, [x, y] = muzzle(b, s), X = b.drops.pop(); SND.play('boom'); shake = Math.max(shake, 3); shell(b, s, x, y, (X - x) / T1, (low - 4 - y - .05 * T1 * T1) / T1, { g: .1, X }); } if (b.n > 40 + N * 3 + 70) go('walk'); }
+      pose(6); tilt(-1.1); const T1 = 92, N = (half ? 44 : 32) * tough(), per = tough(); if (b.n === 1) { const wide = R0 + b.w - L0, c = clamp(mid(p) - L0 + (Math.random() < .5 ? -1 : 1) * (30 + Math.random() * 30), 24, wide - 24); b.drops = []; while (b.drops.length < N) { const x = 6 + Math.random() * (wide - 12); if (Math.abs(x - c) > 24) b.drops.push(L0 + x); } }
+      if (b.n >= 40 && (b.n - 40) % 3 === 0) for (let i = 0; i < per && b.drops.length; i++) { const s = b.drops.length % 2 ? 1 : -1, [x, y] = muzzle(b, s), X = b.drops.pop(); SND.play('boom'); shake = Math.max(shake, 3); shell(b, s, x, y, (X - x) / T1, (low - 4 - y - .05 * T1 * T1) / T1, { g: .1, X, solo: 1 }); } if (b.n > 40 + N / per * 3 + 70) go('walk'); }
     else if (b.mode === 'gatling') { // he squats, and both cannons fire rows of shells along the floor: jump the low ones, duck the high ones
-      pose(44); tilt(0); const gap = half ? 50 : 60, k = b.n - 48, i = Math.floor(k / gap), j = k % gap; if (k === -40) b.rows = Array.from({ length: half ? 6 : 4 }, () => Math.random() < .5); if (k >= 0) { if (i >= b.rows.length) go('walk'); else if (j % 4 === 0 && j < 20) { if (!j) SND.play('boom'); SND.play('shot'); for (const s of [-1, 1]) shell(b, s, muzzle(b, s)[0], low - (b.rows[i] ? 20 : 6), s * 3.1, 0); } } }
+      pose(44); tilt(0); const gap = half ? 50 : 60, k = b.n - 48, i = Math.floor(k / gap), j = k % gap; if (k === -40) b.rows = Array.from({ length: (half ? 6 : 4) * tough() }, () => Math.random() < .5); if (k >= 0) { if (i >= b.rows.length) go('walk'); else if (j % 4 === 0 && j < 20) { if (!j) SND.play('boom'); SND.play('shot'); for (const s of [-1, 1]) shell(b, s, muzzle(b, s)[0], low - (b.rows[i] ? 20 : 6), s * 3.1, 0, { solo: 1 }); } } }
     else if (b.mode === 'spiral') { if (b.n === 1) b.spin = Math.random() * .5 - .75; // both cannons spin and spray shells all around
-      pose(4); if (b.n < 40) tilt(b.spin ?? -.5); else { b.ca += .28 / 4; if ((b.n - 40) % 4 === 0) { SND.play('shot'); for (const s of [-1, 1]) { const [x, y] = muzzle(b, s); shell(b, s, x, y, s * Math.cos(b.ca) * 2.1, Math.sin(b.ca) * 2.1); } } if (b.n > (half ? 210 : 160)) { b.ca = Math.atan2(Math.sin(b.ca), Math.cos(b.ca)); go('walk'); } } }
+      pose(4); if (b.n < 40) tilt(b.spin ?? -.5); else { b.ca += .28 / 4; if ((b.n - 40) % 4 === 0) { SND.play('shot'); for (const s of [-1, 1]) for (let i = 0; i < tough(); i++) { const a = b.ca + i * Math.PI, [x, y] = muzzle(b, s); shell(b, s, x, y, s * Math.cos(a) * 2.1, Math.sin(a) * 2.1, { solo: 1 }); } } if (b.n > (half ? 210 : 160)) { b.ca = Math.atan2(Math.sin(b.ca), Math.cos(b.ca)); go('walk'); } } }
     else if (b.mode === 'stare') { pose(0); const k = b.n % 44, [x, y] = eyes(b); if (k === 8) b.aim = Math.atan2(p.y + p.h / 2 - y, mid(p) - x); if (k === 36) { SND.play('laser'); shots.push(shot('eye', x, y, Math.cos(b.aim) * 4.4, Math.sin(b.aim) * 4.4)); b.shots = (b.shots || 0) + 1; if (b.shots >= (half ? 5 : 3)) { b.shots = 0; go('walk'); } } }
     else if (b.mode === 'hands') { pose(8); if (b.n === 30 || b.n === 62) { const high = (b.n === 30) === !!b.flip; SND.play('swing'); shots.push(shot('hand', mid(b) + b.dir * 16, low - (high ? 20 : 8), b.dir * (half ? 5.4 : 4.8), 0, { ax: -b.dir * .06, back2: 1 })); } if (b.n > 210) { b.flip = !b.flip; go('walk'); } }
     else if (b.mode === 'mesh') { pose(0); if (b.n === 34 || b.n === 70) { const x = mid(b) + 7, y = b.y + 17, a = Math.atan2(p.y + 11 - y, mid(p) - x); SND.play('laser'); for (let i = -3; i < 4; i++) shots.push(shot('dot', x, y, Math.cos(a + i * .2) * 2.1, Math.sin(a + i * .2) * 2.1)); } if (b.n > 100) go('walk'); }
@@ -308,7 +310,7 @@ const G = (() => {
   }
 
   function baron() {
-    const b = boss, rage = b.hp <= RULES.bossBar / 2, second = b.hp <= RULES.bossBar; if (b.hurt) b.hurt--; b.n++;
+    const b = boss, rage = b.hp <= b.max / 4, second = b.hp <= b.max / 2; if (b.hurt) b.hurt--; b.n++;
     if (beaten(b)) return;
     const go = m => { b.mode = m; b.n = 0; }, d = mid(p) - mid(b);
     if (b.mode === 'drop') { b.y = Math.min(b.floor, b.y + 5); if (b.y === b.floor) { SND.play('slam'); shake = 10; go('walk'); } }
@@ -347,7 +349,7 @@ const G = (() => {
     if (i.t === 'prize') return win();
     if (i.t === 'scrap') { run.scraps++; SND.play('scrap'); puff(i.x, i.y, '#edc386', 3, 1); if (run.scraps % 25 === 0) { p.hp = Math.min(maxHp(), p.hp + 1); word('25 scraps: +1 heart', i.x, i.y - 16, '#ff9f8f'); SND.play('heart'); } }
     else if (i.t === 'heart') { p.hp = Math.min(maxHp(), p.hp + 2); SND.play('heart'); word('+2 hearts', i.x, i.y - 16, '#ff9f8f'); }
-    else if (i.t === 'suit') { run.suits.push(i.suit.id); p.hp = Math.min(maxHp(), p.hp + i.suit.hearts); SND.play('win'); p.inv = Math.max(p.inv, 60); puff(mid(p), p.y + 8, '#fff', 24, 3); say(i.suit.name + '! +' + i.suit.hearts + ' hearts', 150); }
+    else if (i.t === 'suit') { const was = maxHp(); run.suits.push(i.suit.id); const more = maxHp() - was; p.hp += more; SND.play('win'); p.inv = Math.max(p.inv, 60); puff(mid(p), p.y + 8, '#fff', 24, 3); say(i.suit.name + '! +' + more + (more === 1 ? ' heart' : ' hearts'), 150); }
     else { SND.play('item'); word(NAMES[i.t] + '!', mid(p), p.y - 16, '#ffd23f');
       if (i.t === 'boots') run.boots = true; else if (i.t === 'sling') { run.weapons.splice(2, 0, 'sling'); run.cur = 'sling'; } else if (i.t === 'toy') run.toys += i.must ? 2 : 1;
       else if (i.t === 'gun') { if (!run.weapons.includes('gun')) run.weapons.push('gun'); run.ammo += RULES.gunShots; } else run[i.t] += 2; }
@@ -356,11 +358,16 @@ const G = (() => {
   function win() { state = 'won'; wonT = 0; if (!run.armor.includes(L.armor)) run.armor.push(L.armor); p.hp = maxHp(); p.vx = 0; p.dis = null; shots = []; SND.play('win'); hud(); on.save?.(null); }
 
   // ---- one step ----
+  // Hard: every enemy shot gets a twin. Lobbed ones land a little further on; straight ones follow close behind, so one good jump or duck still clears both
+  function twins() {
+    for (const s of shots) if (!s.mine && !s.seen) { s.seen = 1; if (s.solo) continue; const q = { ...s }; if (s.g) { q.vx = s.vx ? s.vx * 1.3 : (Math.random() < .5 ? -.6 : .6); echo.push({ q, n: 1 }); } else echo.push({ q, n: 9 }); }
+    for (const e of echo) if (--e.n <= 0 && !(boss && boss.dead)) shots.push(e.q); echo = echo.filter(e => e.n > 0);
+  }
   function step() {
     mouse = state === 'play' ? cursor : null; if (view) view.canvas.style.cursor = mouse ? 'none' : '';
     t++; if (msg && --msg.n <= 0) msg = null; if (shake) shake--;
     if (state === 'won') { wonT++; weather(); p.vy = Math.min(p.vy + .27, 5); p.vx = 0; move(p); if (wonT % 5 === 0 && wonT < 260) fx.push({ x: cam + Math.random() * W, y: -4, vx: (Math.random() - .5), vy: 1, n: 160, col: ['#ffd23f', '#ff6b8b', '#4cc9f0', '#fff', '#edc386'][wonT % 5 | Math.random() * 5], s: 3, soft: 1 }); if (wonT === 150) on.won?.(run, L); }
-    if (state === 'play') { if (freeze) { freeze--; return; } run.time++; p.seen = false; glide(); hero(); foes.forEach(villain); foes = foes.filter(f => !f.dead); if (boss) ({ baron, cyclone, clank, furnace, final })[boss.kind](); sky(); shots.forEach(fly); shots = shots.filter(s => s.n > 0); items.forEach(i => state === 'play' && item(i)); items = items.filter(i => !i.gone); if (state === 'play') weather();
+    if (state === 'play') { if (freeze) { freeze--; return; } run.time++; p.seen = false; glide(); hero(); foes.forEach(villain); foes = foes.filter(f => !f.dead); if (boss) ({ baron, cyclone, clank, furnace, final })[boss.kind](); sky(); if (run.hard) twins(); shots.forEach(fly); shots = shots.filter(s => s.n > 0); items.forEach(i => state === 'play' && item(i)); items = items.filter(i => !i.gone); if (state === 'play') weather();
       if (toy) { toy.n--; toy.vy = Math.min(toy.vy + .27, 5); if (toy.ground) toy.vx = Math.sin(t / 14) * .8; move(toy); if (toy.n % 24 === 0) SND.play('toy'); if (toy.n <= 0 || toy.y > H) { puff(toy.x, toy.y, '#fff', 6); toy = null; } }
       const st = p.dis ? 'Disguised' : p.hidden ? 'Hidden' : p.seen ? 'Spotted' : ''; if (st !== p.st) { p.st = st; hud(); }
       const sg = !arena && L.signs.find(s => Math.abs(s.x * T + 8 - mid(p)) < 34 && Math.abs(s.y * T - p.y - p.h) < 50); if ((sg || null) !== (p.sign || null)) { p.sign = sg; on.hint?.(sg); } }
@@ -388,7 +395,7 @@ const G = (() => {
     else put(S[cur], (cur === 'gun' ? 4 : 5) - (p.shoot > 6 ? 2 : 0), cur === 'gun' ? -3 : -4);
     g.restore();
   }
-  function pips(f) { const n = RULES.lives[f.t], x = Math.round(mid(f) - n * 2.5), y = Math.round(f.y - 8); g.fillStyle = INK; g.fillRect(x - 1, y - 1, n * 5 + 1, 6); for (let i = 0; i < n; i++) { g.fillStyle = i < f.hp ? '#ff4d5e' : '#5a4d70'; g.fillRect(x + i * 5, y, 4, 4); } }
+  function pips(f) { const n = RULES.lives[f.t] * tough(), x = Math.round(mid(f) - n * 2.5), y = Math.round(f.y - 8); g.fillStyle = INK; g.fillRect(x - 1, y - 1, n * 5 + 1, 6); for (let i = 0; i < n; i++) { g.fillStyle = i < f.hp ? '#ff4d5e' : '#5a4d70'; g.fillRect(x + i * 5, y, 4, 4); } }
   const stars = (x, y) => { for (let i = 0; i < 3; i++) { const a = t / 9 + i * 2.1; g.fillStyle = INK; g.fillRect(Math.round(x + Math.cos(a) * 18) - 2, Math.round(y + Math.sin(a) * 4) - 2, 5, 5); g.fillStyle = '#ffd23f'; g.fillRect(Math.round(x + Math.cos(a) * 18) - 1, Math.round(y + Math.sin(a) * 4) - 1, 3, 3); } };
   // the designer's final boss, drawn in parts so that the spring can squash and stretch and the arms can bend
   function drawFinal(b) {
@@ -469,7 +476,7 @@ const G = (() => {
       g.globalAlpha = 1; if (wx.flash && !calm) { g.globalAlpha = wx.flash / 8 * .3; g.fillStyle = '#dfe9ff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
       if (wx.mode === 'warn' && t % 16 < 11) text(g, wx.dir > 0 ? 'Wind >>>' : '<<< Wind', W / 2, 40, '#c7ecf7'); }
     if (warn && t % 10 < 6) { const X = warn.left ? 4 : W - 14, d = warn.left ? 1 : -1; g.fillStyle = INK; g.fillRect(X - 1, warn.y - 6, 12, 13); g.fillStyle = '#ff4d5e'; g.fillRect(X, warn.y - 5, 10, 11); g.fillStyle = '#fff'; g.fillRect(X + 4, warn.y - 3, 2, 4); g.fillRect(X + 4, warn.y + 2, 2, 2); }
-    if (boss && !boss.dead) { text(g, L.arena.name, W / 2, 6); const n = boss.max, w = n > 34 ? 7 : n > 20 ? 9 : 10, x0 = Math.round(W / 2 - n * w / 2); for (let i = 0; i < n; i++) { const x = x0 + i * w; g.fillStyle = INK; g.fillRect(x - 1, 20, w, 8); g.fillStyle = i < boss.hp ? (i < n / 2 ? '#ff4d5e' : '#ff9f3f') : '#5a4d70'; g.fillRect(x, 21, w - 2, 6); } }
+    if (boss && !boss.dead) { text(g, L.arena.name, W / 2, 6); const two = tough(), n = boss.max / two, w = n > 34 ? 7 : n > 20 ? 9 : 10, x0 = Math.round(W / 2 - n * w / 2); for (let i = 0; i < n; i++) { const x = x0 + i * w; g.fillStyle = INK; g.fillRect(x - 1, 20, w, 8); g.fillStyle = i * two < boss.hp ? (i < n / 2 ? '#ff4d5e' : '#ff9f3f') : '#5a4d70'; g.fillRect(x, 21, w - 2, 6); if (two > 1 && boss.hp === i * two + 1) { g.fillStyle = '#5a4d70'; g.fillRect(x + (w >> 1), 21, w - 2 - (w >> 1), 6); } } }
     if (mouse && state === 'play') { const X = Math.round(mouse.x), Y = Math.round(mouse.y); for (const [c, o] of [[INK, 1], ['#ff4d5e', 0]]) { g.fillStyle = c; for (const [a, b, w, h] of [[-7, -1, 4, 2], [3, -1, 4, 2], [-1, -7, 2, 4], [-1, 3, 2, 4]]) g.fillRect(X + a - o, Y + b - o, w + o * 2, h + o * 2); } g.fillStyle = '#fff'; g.fillRect(X - 1, Y - 1, 2, 2); }
     if (msg) text(g, msg.s, W / 2, 62, '#ffd23f');
     if (view) { const k = out.k; view.imageSmoothingEnabled = false; view.drawImage(low, 0, 0, W * k, H * k); }

@@ -43,7 +43,7 @@ canvas{user-select:none;display:block;width:100%;height:100%;touch-action:none}
 h1{margin:0;font:400 clamp(26px,6.4vmin,56px)/1.1 var(--px);color:#fff;text-shadow:.09em 0 var(--ink),-.09em 0 var(--ink),0 .09em var(--ink),0 -.09em var(--ink),.09em .17em var(--ink),-.09em .17em var(--ink)}
 h2{margin:0;font:400 clamp(17px,4vmin,32px)/1.3 var(--px);overflow-wrap:anywhere}
 .note{background:var(--paper);border:3px solid var(--ink);border-radius:4px;color:var(--ink);padding:clamp(8px,2vmin,20px);width:min(480px,100%);display:grid;gap:10px}
-.note p{margin:0}.note label{font-weight:600}
+#title .note{width:min(620px,100%);gap:8px}#title .pick{flex-basis:96px;white-space:nowrap;padding-inline:2px;font-size:16px}.over{align-content:safe center}.note p{margin:0}.note label{font-weight:600}
 .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 input{flex:1 1 150px;height:48px;padding:0 12px;font-size:20px;background:#fff;border:3px solid var(--ink);border-radius:4px}
 .go{height:48px;padding:0 20px;font-weight:700;font-size:20px;background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:4px}
@@ -80,6 +80,8 @@ kbd{font:400 14px/1.6 var(--px);display:inline-block;min-width:28px;text-align:c
         <label for="hero-name">Name your hero</label>
         <div class="row"><input id="hero-name" maxlength="12" spellcheck="false"><button class="go">Start</button></div>
         <div class="row" id="levels" role="group" aria-label="Level"></div>
+        <div class="row" id="modes" role="group" aria-label="Difficulty" aria-describedby="mode-text"><button type="button" class="pick">Normal</button><button type="button" class="pick">Hard</button></div>
+        <p id="mode-text"></p>
         <p id="need" role="alert" hidden>Your hero needs a name first.</p>
         <button type="button" id="cont" class="go alt" hidden></button>
       </div>
@@ -117,6 +119,9 @@ const store = r => { saved = r && JSON.parse(JSON.stringify(r)); try { r ? local
 const valid = r => r && typeof r.name === 'string' && r.name && Array.isArray(r.weapons) && Array.isArray(r.taken) && Array.isArray(r.armor) && r.cp >= 0 && r.cp <= LEVELS[r.level || 0]?.checkpoints.length;
 // the gear the hero finished the last level with, so the next one can start with it
 let gear = null, level = 0; const goodGear = r => r && ['weapons', 'armor', 'suits'].every(k => Array.isArray(r[k])) ? r : null, keep = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+let hard = false; // the difficulty picked on the title screen
+function mode(v) { hard = !!v; keep('ww-hard', hard ? 1 : 0); [...$('modes').children].forEach((b, n) => b.setAttribute('aria-pressed', !!n === hard)); $('mode-text').textContent = hard ? 'Half the hearts. Enemies have double health and shoot double.' : 'The usual hearts and enemies.'; if (G.state === 'title') G.on.hud({ run: G.newRun(''), hp: hard ? 5 : 10, max: hard ? 5 : 10, status: '' }); }
+[...$('modes').children].forEach((b, n) => b.onclick = () => mode(n));
 const NUM = ['One', 'Two', 'Three', 'Four', 'Five'];
 function choose(i) { level = LEVELS[i] ? i : 0; keep('ww-level', level); [...$('levels').children].forEach((b, n) => b.setAttribute('aria-pressed', n === level)); if (G.state === 'title') G.title(level); }
 $('levels').append(...LEVELS.map((l, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.textContent = 'Level ' + NUM[i]; b.title = l.name; b.onclick = () => choose(i); return b; }));
@@ -128,15 +133,15 @@ const areaWatch = new ResizeObserver(fit); areaWatch.observe($('area')); addEven
 $('armor').append(...['a_helmet', 'a_chest', 'a_gloves', 'a_boots', 'a_shield'].map(k => { const e = cached(k); e.classList.add('no'); return e; }));
 const WI = { fists: 'fist', sword: 'sword', sling: 'sling', gun: 'gun' };
 G.on.hud = h => {
-  const r = h.run, key = JSON.stringify([h.hp, h.max, h.dis, h.disT / 60 | 0, h.status, r.weapons, r.cur, r.ammo, r.toys, r.robotBox, r.maskHat, r.scraps, r.armor, r.name, r.boots, r.suits, r.crooks, r.robots, r.walk]); if (key === lastHud) return; lastHud = key;
+  const r = h.run, key = JSON.stringify([h.hp, h.max, h.dis, h.disT / 60 | 0, h.status, r.weapons, r.cur, r.ammo, r.toys, r.robotBox, r.maskHat, r.scraps, r.armor, r.name, r.boots, r.suits, r.crooks, r.robots, r.walk, r.hard]); if (key === lastHud) return; lastHud = key;
   $('pace').textContent = r.walk ? 'Walking' : 'Running';
-  $('who').textContent = r.name || 'War World';
+  $('who').textContent = (r.name || 'War World') + (r.hard ? ' (Hard)' : '');
   $('hearts').replaceChildren(...Array.from({ length: h.max }, (_, i) => cached(i < h.hp ? 'heart' : 'heartOff'))); $('hearts').classList.toggle('many', h.max > 11); $('hearts').setAttribute('aria-label', h.hp + ' of ' + h.max + ' hearts');
   const slot = (k, label, n) => { const e = document.createElement('span'); e.className = 'slot'; e.title = label; e.setAttribute('aria-label', label + (n != null ? ': ' + n : '')); e.append(cached(k)); if (n != null) e.append(n); return e; };
   const ws = r.weapons.map(w => { const b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.title = G.WEAPONS[w]; b.setAttribute('aria-label', G.WEAPONS[w]); b.setAttribute('aria-pressed', w === r.cur); b.append(cached(WI[w])); if (w === 'gun') b.append(r.ammo); b.onclick = () => { G.pick(w); b.blur(); }; return b; });
   const xs = [slot('scrap', 'Cardboard scraps', r.scraps)]; if (r.robotBox) xs.push(slot('robotBox', 'Robot disguises', r.robotBox)); if (r.maskHat) xs.push(slot('crook1', 'Crook disguises', r.maskHat)); if (r.toys) xs.push(slot('toy', 'Wind-up mice', r.toys)); if (r.boots) xs.push(slot('boots', 'Spring boots'));
   $('bag').replaceChildren(...ws, ...xs); $('bag').style.flexWrap = 'wrap';
-  $('suits').replaceChildren(...G.SUITS.map(s => { const have = r.suits.includes(s.id), e = slot('suit_' + s.id, s.name + ', +' + s.hearts + ' hearts. ' + (have ? 'Won' : 'Beat ' + s.need + ' ' + s.kind), have ? '+' + s.hearts : Math.min(s.need, r[s.kind]) + '/' + s.need); e.classList.toggle('no', !have); return e; }));
+  $('suits').replaceChildren(...G.SUITS.map(s => { const have = r.suits.includes(s.id), e = slot('suit_' + s.id, s.name + ', +' + s.hearts / (r.hard ? 2 : 1) + ' hearts. ' + (have ? 'Won' : 'Beat ' + s.need + ' ' + s.kind), have ? '+' + s.hearts / (r.hard ? 2 : 1) : Math.min(s.need, r[s.kind]) + '/' + s.need); e.classList.toggle('no', !have); return e; }));
   [...$('armor').children].forEach((e, i) => e.classList.toggle('no', !r.armor.includes(['helmet', 'chest', 'gloves', 'boots', 'shield'][i]))); $('armor').setAttribute('aria-label', r.armor.length + ' of 5 armor pieces');
   show('status', h.status); $('status').className = h.status; $('status').textContent = h.status + (h.dis ? ' ' + Math.ceil(h.disT / 60) : '');
 };
@@ -144,15 +149,15 @@ const touchy = matchMedia('(pointer:coarse)').matches;
 G.on.hint = s => { show('hint', s); if (s) $('hint').replaceChildren(...(touchy && s.touch || s.text).split(/(\d)/).map(x => { if (!/^\d$/.test(x)) return x; const k = document.createElement('kbd'); k.textContent = x; return k; })); };
 G.on.save = store;
 G.on.won = (r, L) => {
-  const i = LEVELS.indexOf(L), more = i + 1 < LEVELS.length; gear = JSON.parse(JSON.stringify(r)); keep('ww-gear', JSON.stringify(gear)); $('wontext').textContent = L.won; show('next', more); if (more) { $('next').textContent = 'Play Level ' + NUM[i + 1]; $('next').onclick = () => { choose(i + 1); play(G.kit(r.name, i + 1, gear)); }; }
+  const i = LEVELS.indexOf(L), more = i + 1 < LEVELS.length; gear = JSON.parse(JSON.stringify(r)); keep('ww-gear', JSON.stringify(gear)); $('wontext').textContent = L.won; show('next', more); if (more) { $('next').textContent = 'Play Level ' + NUM[i + 1]; $('next').onclick = () => { choose(i + 1); play({ ...G.kit(r.name, i + 1, gear), hard: !!r.hard }); }; }
   $('prize').style.backgroundImage = ART.url(S['a_' + L.armor]); $('wonname').textContent = r.armor.length > 4 && !more ? 'Arise, Sir ' + r.name + '!' : 'Well fought, ' + r.name + '!'; const s = Math.round(r.time / 60);
   $('stats').replaceChildren(...[['Time', (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0')], ['Scraps', r.scraps], ['Villains beaten', r.kos], ['Hits taken', r.hurts]].map(([a, b]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; d.append(t, v); return d; }));
   show('won', true); fit(); $(more ? 'next' : 'again').focus();
 };
 function play(r) { SND.start(); show('title', false); show('won', false); show('paused', false); document.activeElement?.blur(); G.clear(); lastHud = ''; G.begin(r); fit(); }
-function title() { G.title(level); show('paused', false); show('won', false); show('hint', false); show('title', true); show('cont', saved); if (saved) $('cont').textContent = 'Continue as ' + saved.name + ', Level ' + NUM[saved.level || 0]; fit(); }
+function title() { G.title(level); show('paused', false); show('won', false); show('hint', false); show('title', true); show('cont', saved); if (saved) $('cont').textContent = 'Continue as ' + saved.name + ', Level ' + NUM[saved.level || 0] + (saved.hard ? ', Hard' : ''); fit(); }
 function pause(v) { if (G.state !== 'play' && G.state !== 'paused') return; const on = G.pause(v); show('paused', on); SND.music(!on, !!G.peek.boss); G.clear(); if (on) $('resume').focus(); else document.activeElement?.blur(); }
-$('title').addEventListener('submit', e => { e.preventDefault(); const n = $('hero-name').value.trim(); show('need', !n); if (!n) return $('hero-name').focus(); try { localStorage.setItem('ww-name', n); } catch {} store(null); play(G.kit(n, level, level && gear)); });
+$('title').addEventListener('submit', e => { e.preventDefault(); const n = $('hero-name').value.trim(); show('need', !n); if (!n) return $('hero-name').focus(); try { localStorage.setItem('ww-name', n); } catch {} store(null); play({ ...G.kit(n, level, level && gear), hard }); });
 $('cont').onclick = () => play(JSON.parse(JSON.stringify(saved)));
 $('again').onclick = title; $('quit').onclick = title; $('resume').onclick = () => pause(false); $('pause').onclick = () => pause(G.state === 'play');
 const mute = () => { $('mute').textContent = SND.muted ? 'Sound off' : 'Sound on'; }; $('pace').onclick = () => { G.pace(); $('pace').blur(); }; $('mute').onclick = () => { SND.toggle(); mute(); $('mute').blur(); }; mute();
@@ -174,7 +179,7 @@ for (const b of $('pad').querySelectorAll('button')) { const k = b.dataset.k, up
 
 const start = d => {
   G.boot($('game')); let s = d?.save; try { s ||= JSON.parse(localStorage.getItem('ww-save')); $('hero-name').value = d?.name || localStorage.getItem('ww-name') || ''; } catch {}
-  saved = valid(s) ? s : null; try { gear = goodGear(JSON.parse(localStorage.getItem('ww-gear'))); level = +localStorage.getItem('ww-level') || 0; } catch {} title(); choose(level); G.on.hud({ run: G.newRun(''), hp: 10, max: 10, status: '' });
+  saved = valid(s) ? s : null; try { gear = goodGear(JSON.parse(localStorage.getItem('ww-gear'))); level = +localStorage.getItem('ww-level') || 0; } catch {} try { hard = localStorage.getItem('ww-hard') === '1'; } catch {} title(); choose(level); mode(hard);
 };
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ save: saved, name: $('hero-name').value }));
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
