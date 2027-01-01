@@ -37,12 +37,21 @@ const ART = (() => {
     jump: ['....bbbbbbb...','...bbb..bbbb..','..bbb....ggg..','..ggg....gggg.','.ggg..........','.gg...........']
   };
   // Suits of armor recolour the shirt, trousers and boots. Order: light, shade, trousers, boots.
-  const SUITS = { '': 'yYbg', _iron: '1234', _gold: '5678', _diamond: '90@#', _titanium: '$%&*' };
-  Object.assign(PAL, { 1:'#dfe5ec', 2:'#8c98a8', 3:'#7a8798', 4:'#4c5666', 5:'#ffe25c', 6:'#d9941f', 7:'#e0a52c', 8:'#8f5a14', 9:'#d9fbff', 0:'#58c9ea', '@':'#3fb0dc', '#':'#1f6fa8', $:'#b9a8f0', '%':'#5d4bb0', '&':'#4a3d86', '*':'#2a2354' });
+  const SUITS = { '': 'yYbg', _iron: '1234', _gold: '5678', _diamond: '90@#', _titanium: '$%&*', _ww2: '{}[]', _clown: '(),;' };
+  Object.assign(PAL, { '{':'#8a8f5a', '}':'#5f6639', '[':'#757a48', ']':'#5a3a24', '(':'#ff8fc8', ')':'#d9569b', ',':'#4cc9f0', ';':'#e63946', 1:'#dfe5ec', 2:'#8c98a8', 3:'#7a8798', 4:'#4c5666', 5:'#ffe25c', 6:'#d9941f', 7:'#e0a52c', 8:'#8f5a14', 9:'#d9fbff', 0:'#58c9ea', '@':'#3fb0dc', '#':'#1f6fa8', $:'#b9a8f0', '%':'#5d4bb0', '&':'#4a3d86', '*':'#2a2354' });
   for (const n in SUITS) { const [y, Y, b, g] = SUITS[n], re = a => a.map(r => r.replace(/[yYbg]/g, c => ({ y, Y, b, g })[c]));
     for (const k in legs) S['kid_' + k + n] = spr([...head, ...re([...torso, ...legs[k]])]);
     S['kid_crouch' + n] = spr([...head, ...re(['.ssYyyyyyyyss.', '.ssbbbbbbbbss.', '..gggg..gggg..', '..gggg..ggggg.'])]);
     if (n) S['suit' + n] = spr(re(['yy......yy','yyy....yyY','yyyyyyyyyY','.yyybbyyY.','.yybbbbyY.','.yyybbyyY.','.yyyyyyyY.','..YYYYYY..'])); }
+  // Shop outfits: what goes on over the recoloured clothes. All are 14 wide, so that they flip with the hero
+  Object.assign(PAL, { '<':'#4f5632', '>':'#6b7344', '?':'#c9b98a', '!':'#9a8a5c', '^':'#f48fb1' });
+  S.ww2Hat = spr(['....>>>>>>....','..>>>>>>>><<..','.>>>>>>>>>><<.','.>>>>>>>>>><<.','<<<<<<<<<<<<<<','..!........!..','..!........!..','..!........!..','...!......!...','....!!!!!!....'].map((r, i) => i > 4 ? r.replace(/!/g, (c, k) => i === 9 ? '.' : k < 7 ? '!' : '.') : r));
+  S.ww2Kit = spr(['.!......!.','.!}....}!.','.!......!.','.!......!.','!!!!??!!!!','.??....??.'], null);
+  S.clownHat = spr(['......;;......','.....;OO;.....','..rr.;;;;.,,..','.rrrr....,,,,.','rrrr......,,,,','zzz........GGG','zzz........GGG','.zz........GG.'], INK);
+  S.clownNose = spr(['rr','rr'], null);
+  S.clownKit = spr(['w.ww.ww.ww','.wwwwwwww.','..w..O....','.....,..O.','..O.....,.','...,..O...'], null);
+  S.catEars = spr(['..a.......a...','.aaa.....aaa..','.a^aa...aa^a..','.a^^aaaaa^^a..']);
+  S.coin = spr(['.YOO.','YOwOO','YOOOO','YOOOO','.YOO.']); S.coin2 = spr(['.O.','YwO','YOO','YOO','.O.']);
   S.helmet = spr(['.....rrrr.....','....rrRcccc...','...cCCccccc...','..cCCccccccc..','..cCcccccccd..','..tttttttttt..','..cckkkkkkkkk.','..cckkGkkkGkk.','..cccccccccd..','...ccdcdcdc...','....cccccc....']);
   S.maskHat = spr(['..............','..............','..............','..............','.kkkkkkkkkkkk.','.kkkkwkkkkwkk.','..kkkkk.kkkkk.']);
   S.robotBox = spr(['.......rr.......','.......rr.......','.......v........','.CCCCCCCCCCCCCC.','.CccccccccccccdC','.CckkkkcckkkkcdC','.CckwwkcckwwkcdC','.CckwwkcckwwkcdC','.CckkkkcckkkkcdC','.CccccccccccccdC','.CckkkkkkkkkkcdC','.CckwkwkwkwkwcdC','.CckkkkkkkkkkcdC','.CcctttttttcccdC','.CccccccccccccdC','.CddddddddddddCC']);
