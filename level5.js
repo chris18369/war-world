@@ -29,7 +29,7 @@ LEVELS.push((() => {
   put('guard', 181, 10); L.spikes.push([184, 10, 2]); put('crook', 188, 10); put('robot', 191, 10); crate(186, 6, 'heart'); crate(187, 6, 'toy');
   L.lifts.push([195, 13, 11]); scraps(195, 9, 1); scraps(195, 7, 1); scraps(195, 5, 1); ground(198, 208, 5); put('crook', 202, 5); put('launcher', 207, 5); put('saucer', 204, 1); ground(209, 235, 11);
   // 7. The final boss
-  L.checkpoints.push([209, 11]); put('heart', 210, 11); put('heart', 211, 11); put('heart', 212, 11); sign(213, 11, 'The final boss, Pitch Black Robot! When he has pounced, his spring gets tangled. Hit him then.'); L.halls.push([211, 235, 1]);
+  L.checkpoints.push([209, 11]); put('heart', 210, 11); put('heart', 211, 11); put('heart', 212, 11); sign(213, 11, 'Pitch Black Robot hides two giant cannons! After he pounces, his spring gets tangled. Hit him then.'); L.halls.push([211, 235, 1]);
   plank(215, 217, 6); plank(229, 231, 6); L.arena = { kind: 'final', name: 'Pitch Black Robot', x: 211, trigger: 217, boss: [229, 11], prize: [223, 11] };
   return L;
 })());

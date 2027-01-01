@@ -1,11 +1,11 @@
 // War World: the game itself. 60 fixed steps a second; every distance is in pixels of a 400 x 224 screen.
 const G = (() => {
   const T = 16, W = 400, H = 224, { S, INK, mk, text } = ART;
-  // The final boss has 30 lives (the designer's rule). The Furnace's 28 is Claude's number.
+  // The final boss has 50 lives and giant cannons (the designer's rules). The Furnace's 28 is Claude's number.
   // Level Three (Claude's numbers): Sir Clank has 26 lives; a guard is a robot whose shield stops the first hit.
   // Level Two (Claude's numbers): Captain Cyclone has 25 lives; wind is how hard gusts push; twisterSpeed is how fast the tornado chases.
   // the designer's rules: robbers have 1 life, robots 3; fists take 1, the cardboard sword 2, guns 5. The boss has bossBars x bossBar lives.
-  const RULES = { hearts: 10, lives: { crook: 1, robot: 3, drone: 3, launcher: 3, glider: 1, guard: 3, bomber: 1, saucer: 3 }, bossBar: 10, fists: 1, sword: 2, gun: 5, sling: 2, stomp: 2, deflect: 5, gunShots: 4, disguise: 720, bossBars: 2, cyclone: 25, clank: 26, furnace: 28, final: 30, wind: .55, twisterSpeed: 1.3 };
+  const RULES = { hearts: 10, lives: { crook: 1, robot: 3, drone: 3, launcher: 3, glider: 1, guard: 3, bomber: 1, saucer: 3 }, bossBar: 10, fists: 1, sword: 2, gun: 5, sling: 2, stomp: 2, deflect: 5, gunShots: 4, disguise: 720, bossBars: 2, cyclone: 25, clank: 26, furnace: 28, final: 50, shell: 3, wind: .55, twisterSpeed: 1.3 };
   const SPEED = { run: 1.75, walk: 1.25, sneak: .75 }; // pixels a step; jumps always carry at running speed, so every gap works in both modes
   // Suits of armor: beat this many of a kind of villain and the suit drops. Hearts add together.
   const SUITS = [{ id: 'iron', name: 'Iron armor', kind: 'crooks', need: 1, hearts: 3 }, { id: 'gold', name: 'Gold armor', kind: 'robots', need: 1, hearts: 5 }, { id: 'diamond', name: 'Diamond armor', kind: 'crooks', need: 10, hearts: 8 }, { id: 'titanium', name: 'Titanium armor', kind: 'robots', need: 10, hearts: 13 }];
@@ -69,8 +69,9 @@ const G = (() => {
   const drop = (t, x, y, dx = 0) => items.push({ t, x, y, vx: dx * .7, vy: -2.6, age: 0 });
 
   // ---- the hero ----
+  const cruel = () => boss && boss.kind === 'final'; // his shells take RULES.shell hearts, everything else of his takes 2, and the hero blinks for less time
   function hurt(n = 1, from) {
-    if (p.inv || p.dead || state !== 'play') return; p.hp -= n; run.hurts++; p.inv = 75; SND.play('hurt'); shake = 6; freeze = 4; puff(mid(p), p.y + 8, '#e63946', 8);
+    if (p.inv || p.dead || state !== 'play') return; p.hp -= n; run.hurts++; p.inv = cruel() ? 50 : 75; SND.play('hurt'); shake = 6; freeze = 4; puff(mid(p), p.y + 8, '#e63946', 8);
     if (from !== undefined) { p.vx = mid(p) < from ? -2.6 : 2.6; p.vy = -2.4; p.knock = 12; }
     if (p.dis) undress(); if (p.hp <= 0) { p.hp = 0; p.dead = 1; p.vy = -4; SND.play('dead'); say('Up you get, knight!', 120); }
     hud();
@@ -141,7 +142,7 @@ const G = (() => {
     if (live) { const r = reach();
       for (const f of foes) if (!p.struck.has(f) && hitBox(r, f)) { p.struck.add(f); damage(f, RULES[run.cur], mid(p), !f.mad); }
       if (boss && !boss.dead && !p.struck.has(boss) && hitBox(r, boss)) { p.struck.add(boss); damage(boss, RULES[run.cur], mid(p)); }
-      if (run.cur === 'sword') for (const s of shots) if (!s.mine && s.t !== 'wave' && hitBox(r, s)) { s.mine = 1; s.dmg = RULES.deflect; s.vx = Math.cos(aim()) * 4.2; s.vy = Math.sin(aim()) * 4.2; s.g = 0; s.back = 1; SND.play('deflect'); puff(s.x, s.y, '#fff', 6); word('Clang!', s.x, s.y - 14, '#c5f2ff'); }
+      if (run.cur === 'sword') for (const s of shots) if (!s.mine && s.t !== 'wave' && hitBox(r, s)) { s.mine = 1; s.dmg = s.soft ? 1 : RULES.deflect; s.vx = Math.cos(aim()) * 4.2; s.vy = Math.sin(aim()) * 4.2; s.g = 0; s.back = 1; SND.play('deflect'); puff(s.x, s.y, '#fff', 6); word('Clang!', s.x, s.y - 14, '#c5f2ff'); }
       for (let x = Math.floor(r.x / T); x <= Math.floor((r.x + r.w) / T); x++) for (let y = Math.floor(r.y / T); y <= Math.floor((r.y + r.h) / T); y++) breakCrate(x, y);
     }
     L.checkpoints.forEach((c, i) => { if (i + 1 > run.cp && p.x > c[0] * T) { run.cp = i + 1; p.hp = Math.min(maxHp(), p.hp + 2); SND.play('check'); word('Checkpoint', c[0] * T + 8, c[1] * T - 40, '#ffd23f'); hud(); on.save?.(run); } });
@@ -192,7 +193,7 @@ const G = (() => {
     if (b.dead) { b.dead++; if (b.dead % 7 === 0 && b.dead < 90) { puff(b.x + Math.random() * 28, b.y + Math.random() * 40, ['#ffd23f', '#ff7a2f', '#fff'][b.dead % 3], 14, 3); SND.play('crate'); shake = 4; } if (b.dead === 92) { SND.play('ko'); SND.music(false); wx.calm = true; const [x, y] = L.arena.prize; items.push({ t: 'prize', x: x * T, y: 40, vy: 0, vx: 0, land: y * T - 12, age: 0 }); say(L.cheer, 140); } return true; }
     if (b.hp <= 0) { b.dead = 1; shots = []; wx.strikes = []; wx.mode = 'still'; run.kos++; SND.play('slam'); return true; }
   }
-  function bump(b) { if (p.dead || !hitBox(p, b)) return; const d = mid(p) - mid(b); if (p.vy > .6 && p.y + p.h < b.y + 14) { p.vy = -4.35; p.vx = d < 0 ? -2.4 : 2.4; p.knock = 10; damage(b, RULES.stomp, mid(p)); } else if (b.mode !== 'dizzy') hurt(1, mid(b)); }
+  function bump(b) { if (p.dead || !hitBox(p, b)) return; const d = mid(p) - mid(b); if (p.vy > .6 && p.y + p.h < b.y + 14) { p.vy = -4.35; p.vx = d < 0 ? -2.4 : 2.4; p.knock = 10; damage(b, RULES.stomp, mid(p)); } else if (b.mode !== 'dizzy') hurt(cruel() ? 2 : 1, mid(b)); }
   // Captain Cyclone: flying planks, a gale, and a spin across the arena that leaves him dizzy
   function cyclone() {
     const b = boss, half = b.hp <= b.max / 2, d = mid(p) - mid(b), go = m => { b.mode = m; b.n = 0; }, L0 = L.arena.x * T + 4, R0 = (L.w - 2) * T - b.w; if (b.hurt) b.hurt--; b.n++; if (beaten(b)) return;
@@ -236,19 +237,33 @@ const G = (() => {
     b.x = clamp(b.x, L0, R0); bump(b);
   }
   // The final boss, from the designer's drawing: eye shots, hands that fly out and come back, red dots from the mesh eye, and a spring pounce that tangles him
-  const eyes = b => [mid(b) - 6, b.y + 17]; 
+  const eyes = b => [mid(b) - 6, b.y + 17];
+  // His giant cannons fold out of his chest. b.cn: how far they are out, 0 to 1; b.ca: how far they tilt down. Shells are soft: knocking one back takes 1 life, or the barrage would beat him by itself
+  const CANNON = ['rain', 'gatling', 'spiral'], muzzle = (b, s, a = b.ca) => [mid(b) + s * (8 + Math.cos(a) * 36), b.y + 44 + Math.sin(a) * 36];
+  const shell = (b, s, x, y, vx, vy, o) => { shots.push(shot('shell', x, y, vx, vy, { soft: 1, ...o })); b['kick' + s] = 5; };
   function final() {
     const b = boss, half = b.hp <= b.max / 2, d = mid(p) - mid(b), go = m => { b.mode = m; b.n = 0; }, L0 = L.arena.x * T + 4, R0 = (L.w - 2) * T - b.w, low = b.floor + 100; if (b.hurt) b.hurt--; b.n++; b.air ??= 180; b.sq ??= 0;
     const pose = k => { b.sq += (k - b.sq) * .2; b.h = Math.round(100 - b.sq); b.y = low - b.h - b.air; }; if (beaten(b)) { b.air = Math.max(0, b.air - 3); pose(34); return; }
+    const guns = CANNON.includes(b.mode), armed = guns || half && ['walk', 'stare', 'mesh', 'hands'].includes(b.mode); b.cn = clamp((b.cn || 0) + (armed ? .05 : -.08), 0, 1); b.ca ??= 0; for (const s of [-1, 1]) if (b['kick' + s]) b['kick' + s]--;
+    const tilt = a => b.ca += (a - b.ca) * .15; if (!guns) tilt(b.mode === 'dizzy' ? .9 : -.5); if (b.mode !== 'dizzy') b.fed = Math.min(b.fed || 0, Math.abs(d) < 75 ? 99 : 4); // shells knocked back from far away never set off his shove
+    b.lob ||= 0; if (armed && !guns && b.cn === 1 && ++b.lob % 30 === 0) { const k = Math.sign(d) || 1, [x, y] = muzzle(b, k), T1 = 62; SND.play('boom'); shell(b, k, x, y, clamp((mid(p) - x) / T1, -4, 4), (low - 8 - y - .05 * T1 * T1) / T1, { g: .1 }); } // half beaten: the cannons stay out and lob shells during his other attacks
+    const next = () => { b.turn = (b.turn || 0) + 1; if (b.turn % 2) { b.gun = ((b.gun ?? Math.random() * 3 | 0) + 1 + (Math.random() * 2 | 0)) % 3; return CANNON[b.gun]; } const all = ['stare', 'hands', 'pounce', ...(half ? ['mesh'] : [])].filter(m => m !== b.last); b.last = b.since >= 1 ? 'pounce' : all[Math.random() * all.length | 0]; b.since = b.last === 'pounce' ? 0 : (b.since || 0) + 1; return b.last; };
     if (b.mode === 'dizzy' && b.took >= 10) b.fed = 9; // enough: he shakes the hero off
-    if (b.fed >= 7 && !['drop', 'pounce'].includes(b.mode)) { b.fed = 0; p.vx = (Math.sign(d) || -1) * 4.6; p.vy = -3; p.knock = 28; b.took = 0; b.shots = 0; word('Boing!', mid(b), b.y - 14); SND.play('spring'); b.boings = (b.boings || 0) + 1; b.last = b.boings % 2 ? ['stare', 'hands', half ? 'mesh' : 'stare'][Math.random() * 3 | 0] : 'pounce'; go(b.last); }
+    if (b.fed >= 5 && !['drop', 'pounce'].includes(b.mode)) { b.fed = 0; p.vx = (Math.sign(d) || -1) * 4.6; p.vy = -3; p.knock = 28; b.took = 0; b.shots = 0; word('Boing!', mid(b), b.y - 14); SND.play('spring'); go(next()); }
     if (b.mode === 'drop') { b.air = Math.max(0, b.air - 4); pose(0); if (!b.air) { b.sq = 34; SND.play('slam'); shake = 12; go('walk'); } }
-    else if (b.mode === 'walk') { pose(4 + Math.sin(b.n / 7) * 4); b.dir = Math.sign(d) || 1; b.x += b.dir * (half ? .75 : .5); if (b.n > (half ? 40 : 60)) { const all = ['stare', 'hands', 'pounce', ...(half ? ['mesh'] : [])].filter(m => m !== b.last); b.last = b.since >= 2 ? 'pounce' : all[Math.random() * all.length | 0]; b.since = b.last === 'pounce' ? 0 : (b.since || 0) + 1; go(b.last); } }
+    else if (b.mode === 'walk') { pose(4 + Math.sin(b.n / 7) * 4); b.dir = Math.sign(d) || 1; b.x += b.dir * (half ? .75 : .5); if (b.n > (half ? 34 : 48)) go(next()); }
+    else if (b.mode === 'rain') { // shells rain on the whole room except one lane near the hero; the floor glows where they land
+      pose(6); tilt(-1.1); const T1 = 92, N = half ? 44 : 32; if (b.n === 1) { const wide = R0 + b.w - L0, c = clamp(mid(p) - L0 + (Math.random() < .5 ? -1 : 1) * (30 + Math.random() * 30), 24, wide - 24); b.drops = []; while (b.drops.length < N) { const x = 6 + Math.random() * (wide - 12); if (Math.abs(x - c) > 24) b.drops.push(L0 + x); } }
+      if (b.n >= 40 && (b.n - 40) % 3 === 0 && b.drops.length) { const s = b.drops.length % 2 ? 1 : -1, [x, y] = muzzle(b, s), X = b.drops.pop(); SND.play('boom'); shake = Math.max(shake, 3); shell(b, s, x, y, (X - x) / T1, (low - 4 - y - .05 * T1 * T1) / T1, { g: .1, X }); } if (b.n > 40 + N * 3 + 70) go('walk'); }
+    else if (b.mode === 'gatling') { // he squats, and both cannons fire rows of shells along the floor: jump the low ones, duck the high ones
+      pose(44); tilt(0); const gap = half ? 50 : 60, k = b.n - 48, i = Math.floor(k / gap), j = k % gap; if (k === -40) b.rows = Array.from({ length: half ? 6 : 4 }, () => Math.random() < .5); if (k >= 0) { if (i >= b.rows.length) go('walk'); else if (j % 4 === 0 && j < 20) { if (!j) SND.play('boom'); SND.play('shot'); for (const s of [-1, 1]) shell(b, s, muzzle(b, s)[0], low - (b.rows[i] ? 20 : 6), s * 3.1, 0); } } }
+    else if (b.mode === 'spiral') { if (b.n === 1) b.spin = Math.random() * .5 - .75; // both cannons spin and spray shells all around
+      pose(4); if (b.n < 40) tilt(b.spin ?? -.5); else { b.ca += .28 / 4; if ((b.n - 40) % 4 === 0) { SND.play('shot'); for (const s of [-1, 1]) { const [x, y] = muzzle(b, s); shell(b, s, x, y, s * Math.cos(b.ca) * 2.1, Math.sin(b.ca) * 2.1); } } if (b.n > (half ? 210 : 160)) { b.ca = Math.atan2(Math.sin(b.ca), Math.cos(b.ca)); go('walk'); } } }
     else if (b.mode === 'stare') { pose(0); const k = b.n % 44, [x, y] = eyes(b); if (k === 8) b.aim = Math.atan2(p.y + p.h / 2 - y, mid(p) - x); if (k === 36) { SND.play('laser'); shots.push(shot('eye', x, y, Math.cos(b.aim) * 4.4, Math.sin(b.aim) * 4.4)); b.shots = (b.shots || 0) + 1; if (b.shots >= (half ? 5 : 3)) { b.shots = 0; go('walk'); } } }
     else if (b.mode === 'hands') { pose(8); if (b.n === 30 || b.n === 62) { const high = (b.n === 30) === !!b.flip; SND.play('swing'); shots.push(shot('hand', mid(b) + b.dir * 16, low - (high ? 20 : 8), b.dir * (half ? 5.4 : 4.8), 0, { ax: -b.dir * .06, back2: 1 })); } if (b.n > 210) { b.flip = !b.flip; go('walk'); } }
     else if (b.mode === 'mesh') { pose(0); if (b.n === 34 || b.n === 70) { const x = mid(b) + 7, y = b.y + 17, a = Math.atan2(p.y + 11 - y, mid(p) - x); SND.play('laser'); for (let i = -3; i < 4; i++) shots.push(shot('dot', x, y, Math.cos(a + i * .2) * 2.1, Math.sin(a + i * .2) * 2.1)); } if (b.n > 100) go('walk'); }
     else if (b.mode === 'pounce') { if (b.n < 34) pose(36); else if (b.n === 34) { b.vy = 6.2; b.vx = clamp(d / 58, -3.2, 3.2); SND.play('spring'); } else { b.air += b.vy; b.vy -= .21; b.x += b.vx; pose(b.vy > 0 ? -8 : 0); if (b.air <= 0) { b.air = 0; b.sq = 36; pose(36); SND.play('slam'); shake = 10; for (const s of [-1, 1]) shots.push(shot('wave', mid(b) + s * 16, low - 3, s * 2.3, 0)); b.hops = (b.hops || 0) + 1; if (b.hops >= (half ? 3 : 2)) { b.hops = 0; go('dizzy'); word('Tangled!', mid(b), b.y - 20, '#ffd23f'); } else b.n = 12; } } }
-    else if (b.mode === 'dizzy') { pose(44); if (b.n > 140) { b.fed = b.took = 0; go('walk'); } }
+    else if (b.mode === 'dizzy') { pose(44); if (b.n > 120) { b.fed = b.took = 0; go('walk'); } }
     b.x = clamp(b.x, L0, R0); bump(b);
   }
 
@@ -317,7 +332,7 @@ const G = (() => {
     if (s.t === 'bomb' && !s.mine && solid(X, Y)) { s.n = 0; boom(X, Y); return; } if (s.ax) { s.vx += s.ax; if (s.back2 && Math.sign(s.vx) === Math.sign(s.ax) && Math.abs(X - mid(boss || s)) < 16) s.n = 0; }
     if (s.t === 'wave' ? tile(X, Y) === 1 : solid(X, Y)) { if (s.mine && tile(X, Y) === 3) breakCrate(Math.floor(X / T), Math.floor(Y / T)); s.n = 0; puff(X, Y, '#fff', 4, 1); return; }
     if (s.mine) { const f = foes.find(f => !f.dead && hitBox(s, f)) || (boss && !boss.dead && hitBox(s, boss) ? boss : null); if (f) { damage(f, s.dmg, X - s.vx * 4, !f.mad && !s.back); s.n = 0; } }
-    else if (!p.inv && !p.dead && hitBox({ x: s.x + 1, y: s.y + 1, w: s.w - 2, h: s.h - 2 }, p)) { hurt(1, X - s.vx * 5); s.n = 0; }
+    else if (!p.inv && !p.dead && hitBox({ x: s.x + 1, y: s.y + 1, w: s.w - 2, h: s.h - 2 }, p)) { hurt(s.soft ? RULES.shell : cruel() ? 2 : 1, X - s.vx * 5); s.n = 0; }
     if (s.y > H + 20 || (s.mine && s.y < -30) || s.x < cam - 90 || s.x > cam + W + 90) s.n = 0;
   }
   const NAMES = { boots: 'Spring boots', sling: 'Slingshot', robotBox: 'Robot disguise', maskHat: 'Crook disguise', toy: 'Wind-up mouse', gun: 'Gun' };
@@ -377,14 +392,16 @@ const G = (() => {
   const stars = (x, y) => { for (let i = 0; i < 3; i++) { const a = t / 9 + i * 2.1; g.fillStyle = INK; g.fillRect(Math.round(x + Math.cos(a) * 18) - 2, Math.round(y + Math.sin(a) * 4) - 2, 5, 5); g.fillStyle = '#ffd23f'; g.fillRect(Math.round(x + Math.cos(a) * 18) - 1, Math.round(y + Math.sin(a) * 4) - 1, 3, 3); } };
   // the designer's final boss, drawn in parts so that the spring can squash and stretch and the arms can bend
   function drawFinal(b) {
-    const cx = Math.round(mid(b)), low = Math.round(b.y + b.h), tied = b.mode === 'dizzy', fl = b.hurt > 4 || (['stare', 'hands', 'pounce', 'mesh'].includes(b.mode) && b.n < 28 && b.n % 14 < 4), legs = Math.round(clamp(24 - b.sq * .25, 14, 26)), up = b.air > 0;
+    const cx = Math.round(mid(b)), low = Math.round(b.y + b.h), tied = b.mode === 'dizzy', fl = b.hurt > 4 || (['stare', 'hands', 'pounce', 'mesh', ...CANNON].includes(b.mode) && b.n < 28 && b.n % 14 < 4), legs = Math.round(clamp(24 - b.sq * .25, 14, 26)), up = b.air > 0;
     const limb = (pts, r = 2) => { for (const [k, col] of [[r + 1, INK], [r, fl ? '#fff' : '#6c7690']]) { g.fillStyle = col; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], n = Math.max(1, Math.hypot(x1 - x0, y1 - y0)); for (let j = 0; j <= n; j++) g.fillRect(Math.round(x0 + (x1 - x0) * j / n - k / 2), Math.round(y0 + (y1 - y0) * j / n - k / 2), k, k); } } };
     const block = (x, y, w, h) => { g.fillStyle = INK; g.fillRect(x - 1, y - 1, w + 2, h + 2); g.fillStyle = fl ? '#fff' : '#3b4258'; g.fillRect(x, y, w, h); g.fillStyle = fl ? '#fff' : '#6c7690'; g.fillRect(x, y, w, 1); };
     const walk = b.mode === 'walk' ? Math.sin(b.n / 6) * 3 : 0, hip = low - 5 - legs, chest = Math.round(b.y + 38), top = Math.round(b.y), lean = tied ? Math.round(Math.sin(t / 8) * 4) : 0;
     for (const s of [-1, 1]) { const fx = cx + s * 7 + (s > 0 ? walk : -walk); limb([[cx + s * 4, hip + 4], [fx, low - 5]], 3); block(Math.round(fx + (s > 0 ? -2 : -9)), low - 6, 11, 6); }
+    const guns = () => { if (b.cn > 0) for (const s of [-1, 1]) { const k = b.cn, q = S.cannon, kick = b['kick' + s] || 0; g.save(); g.translate(cx + s * 8 + lean, top + 44); g.scale(s, 1); g.rotate(b.ca); g.scale(k, k); g.drawImage(fl ? q.rw : q.r, -8 - kick, -q.h / 2); if (kick > 2) { g.fillStyle = '#ffe25c'; ART.disc(g, q.w - 6, 0, 7); g.fillStyle = '#fff'; ART.disc(g, q.w - 6, 0, 4); } g.restore(); } };
+    for (const q of shots) if (q.X && !q.mine) { g.fillStyle = t % 8 < 4 ? '#ffe25c' : '#ff4d5e'; g.fillRect(Math.round(q.X) - 6, low, 12, 2); }
     // the coiled spring, with its loops
     const n = Math.max(6, hip - chest - 5), pts = []; for (let i = 0; i <= 90; i++) { const k = i / 90, a = k * Math.PI * 2 * 3; pts.push([cx + Math.sin(a) * (7 + b.sq * .08) + lean * (1 - k), chest + 6 + n * k + (1 - Math.cos(a)) * Math.min(3.5, n / 8)]); } limb(pts, 1);
-    block(cx - 6, hip, 12, 5); block(cx - 8 + lean, chest, 16, 6);
+    block(cx - 6, hip, 12, 5); guns(); block(cx - 8 + lean, chest, 16, 6);
     const swing = Math.sin(t / 14) * 3, out = b.mode === 'hands' && b.n > 28; for (const s of [-1, 1]) { const hx = cx + s * (out && s === b.dir ? 28 : 23) + lean, hy = Math.min(low - 8, chest + (up ? -6 : 17) + (s > 0 ? swing : -swing)); limb([[cx + s * 8 + lean, chest + 2], [cx + s * 15 + lean, chest - 1], [hx, hy]]); if (!(out && s === b.dir && shots.some(q => q.t === 'hand'))) put(S.hand, hx - S.hand.w / 2, hy - 3, s, fl); }
     limb([[cx + lean, top + 30], [cx + lean, chest]]); put(S[b.hp <= b.max / 2 ? 'finalHead2' : 'finalHead'], cx - S.finalHead.w / 2 + lean * 1.5, top - 9, 1, fl);
     if (b.mode === 'stare' && b.n % 44 > 8 && b.n % 44 < 36 && t % 6 < 4) { const [x, y] = eyes(b); g.fillStyle = '#ff4d5e'; for (let i = 14; i < 330; i += 9) g.fillRect(Math.round(x + Math.cos(b.aim) * i), Math.round(y + Math.sin(b.aim) * i), 2, 2); }
@@ -452,7 +469,7 @@ const G = (() => {
       g.globalAlpha = 1; if (wx.flash && !calm) { g.globalAlpha = wx.flash / 8 * .3; g.fillStyle = '#dfe9ff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
       if (wx.mode === 'warn' && t % 16 < 11) text(g, wx.dir > 0 ? 'Wind >>>' : '<<< Wind', W / 2, 40, '#c7ecf7'); }
     if (warn && t % 10 < 6) { const X = warn.left ? 4 : W - 14, d = warn.left ? 1 : -1; g.fillStyle = INK; g.fillRect(X - 1, warn.y - 6, 12, 13); g.fillStyle = '#ff4d5e'; g.fillRect(X, warn.y - 5, 10, 11); g.fillStyle = '#fff'; g.fillRect(X + 4, warn.y - 3, 2, 4); g.fillRect(X + 4, warn.y + 2, 2, 2); }
-    if (boss && !boss.dead) { text(g, L.arena.name, W / 2, 6); const n = boss.max, w = n > 20 ? 9 : 10, x0 = Math.round(W / 2 - n * w / 2); for (let i = 0; i < n; i++) { const x = x0 + i * w; g.fillStyle = INK; g.fillRect(x - 1, 20, w, 8); g.fillStyle = i < boss.hp ? (i < n / 2 ? '#ff4d5e' : '#ff9f3f') : '#5a4d70'; g.fillRect(x, 21, w - 2, 6); } }
+    if (boss && !boss.dead) { text(g, L.arena.name, W / 2, 6); const n = boss.max, w = n > 34 ? 7 : n > 20 ? 9 : 10, x0 = Math.round(W / 2 - n * w / 2); for (let i = 0; i < n; i++) { const x = x0 + i * w; g.fillStyle = INK; g.fillRect(x - 1, 20, w, 8); g.fillStyle = i < boss.hp ? (i < n / 2 ? '#ff4d5e' : '#ff9f3f') : '#5a4d70'; g.fillRect(x, 21, w - 2, 6); } }
     if (mouse && state === 'play') { const X = Math.round(mouse.x), Y = Math.round(mouse.y); for (const [c, o] of [[INK, 1], ['#ff4d5e', 0]]) { g.fillStyle = c; for (const [a, b, w, h] of [[-7, -1, 4, 2], [3, -1, 4, 2], [-1, -7, 2, 4], [-1, 3, 2, 4]]) g.fillRect(X + a - o, Y + b - o, w + o * 2, h + o * 2); } g.fillStyle = '#fff'; g.fillRect(X - 1, Y - 1, 2, 2); }
     if (msg) text(g, msg.s, W / 2, 62, '#ffd23f');
     if (view) { const k = out.k; view.imageSmoothingEnabled = false; view.drawImage(low, 0, 0, W * k, H * k); }

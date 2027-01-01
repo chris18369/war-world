@@ -147,6 +147,8 @@ const ART = (() => {
     b('#3b4258', 3, 11, 32, 29); b('i', 5, 13, 28, 25); b('I', 5, 13, 28, 2); for (let i = 0; i < 9; i++) b('#adadb8', 7 + i * 3, 29 + i % 3, 1, 7); b('D', 30, 15, 3, 23);
     b('k', 8, 16, 10, 14); b('k', 7, 18, 12, 10); b('w', 9, 18, 8, 10); b('w', 10, 17, 6, 12); b(mad ? 'r' : '#7a1f33', 10, 20, 5, 5); b('k', 12, 22, 1, 1); b('#7a1f33', 21, 16, 10, 14); b('#7a1f33', 20, 18, 12, 10); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) b(mad ? '#ff4d5e' : '#d9a0a0', 21 + x * 3, 18 + y * 3, 1, 1); if (mad) { b('k', 6, 15, 7, 2); b('k', 11, 16, 7, 2); } });
   S.finalHead = fhead(0); S.finalHead2 = fhead(1);
+  S.cannon = built(46, 24, b => { b('#232838', 1, 4, 34, 16); b('#3b4258', 2, 5, 32, 13); b('#6c7690', 2, 6, 32, 3); b('#9aa4bd', 3, 6, 30, 1); for (const x of [9, 20]) { b('r', x, 3, 4, 18); b('p', x, 5, 4, 2); b('R', x, 17, 4, 3); } b('#232838', 33, 1, 11, 22); b('#6c7690', 34, 2, 8, 20); b('#9aa4bd', 34, 3, 8, 2); b('k', 41, 5, 4, 14); });
+  S.shell = spr(['..kkk..','.kOOOk.','kOwwOOk','kOwwOok','kOOOook','.kooOk.','..kkk..'], '#ffe25c');
   S.hand = spr(['...vvv.vv.','..vIiivIiv','.vIiiiviiv','.viiiiiiv.','vIiiiiivv.','viiiiiiiiv','.viiiiDiiv','.vviiivvv.','...vvv....']);
   const url = s => 'url(' + s.r.toDataURL() + ')';
 
