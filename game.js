@@ -6,7 +6,7 @@ const G = (() => {
   // Level Two (Claude's numbers): Captain Cyclone has 25 lives; wind is how hard gusts push; twisterSpeed is how fast the tornado chases.
   // the designer's rules: robbers have 1 life, robots 3; fists take 1, the cardboard sword 2, a gun 2.5 (he halved every gun on 2027-01-01). The boss has bossBars x bossBar lives.
   // Machine gun (the designer's rule): any villain has a 5% chance of dropping one, with 100 bullets, and a 5% chance of a shotgun instead. Claude's numbers: 20 shells, 8 pellets a shell, half a life a pellet. A bullet takes half a life too, and bosses take half of that from both
-  const RULES = { coins: 2, bossCoins: 20, mgChance: .05, mgBullets: 100, mgHit: .5, shotgunChance: .05, shells: 20, pellets: 8, pelletHit: .5, hearts: 10, lives: { crook: 1, robot: 3, drone: 3, launcher: 3, glider: 1, guard: 3, bomber: 1, saucer: 3 }, bossBar: 10, fists: 1, sword: 2, gun: 2.5, sling: 2, stomp: 2, deflect: 5, gunShots: 4, disguise: 720, bossBars: 2, cyclone: 25, clank: 26, furnace: 28, final: 50, shell: 3, wind: .55, twisterSpeed: 1.3 };
+  const RULES = { coins: 2, bossCoins: 20, featCoins: 100, mgChance: .05, mgBullets: 100, mgHit: .5, shotgunChance: .05, shells: 20, pellets: 8, pelletHit: .5, hearts: 10, lives: { crook: 1, robot: 3, drone: 3, launcher: 3, glider: 1, guard: 3, bomber: 1, saucer: 3 }, bossBar: 10, fists: 1, sword: 2, gun: 2.5, sling: 2, stomp: 2, deflect: 5, gunShots: 4, disguise: 720, bossBars: 2, cyclone: 25, clank: 26, furnace: 28, final: 50, shell: 3, wind: .55, twisterSpeed: 1.3 };
   // Hard (the designer's rules): half the hearts; every enemy and boss has double the lives and fires double the projectiles; twice as many villains; and every boss gets back up for a second stage with double the lives of the first. Claude's choice: dying in the second stage starts him at the second stage again
   const tough = () => run && run.hard ? 2 : 1;
   const SPEED = { run: 1.75, walk: 1.25, sneak: .75 }; // pixels a step; jumps always carry at running speed, so every gap works in both modes
@@ -15,7 +15,11 @@ const G = (() => {
   const WEAPONS = { fists: 'Fists', sword: 'Cardboard sword', sling: 'Slingshot', gun: 'Gun', shotgun: 'Shotgun', mg: 'Machine gun' };
   // The shop (the designer's idea): beat the last level to open it, pay with coins, which every villain drops. Prices and coin counts are Claude's. The wallet is kept apart from a run, so it lasts
   const OUTFITS = [{ id: 'ww2', name: 'WW2 uniform', price: 200, text: '+29 hearts, worn instead of metal armor' }, { id: 'clown', name: 'Clown outfit', price: 80, text: 'Just for laughs' }, { id: 'cat', name: 'Cat ears', price: 40, text: 'Just for looks' }, { id: 'robot', name: 'Robot disguise', price: 100, text: 'Fools robots and never runs out' }];
-  let wallet = { open: false, coins: 0, owned: [], worn: null };
+  // Achievements (the designer's idea): win a boss fight without losing a heart, both stages on Hard, for RULES.featCoins the first time. Titles are Claude's
+  const FEATS = [{ id: 'baron', boss: 'The Scrap Baron', name: 'Scrap Master' }, { id: 'cyclone', boss: 'Captain Cyclone', name: 'Calm in the Storm' }, { id: 'clank', boss: 'Sir Clank', name: 'Not a Scratch' }, { id: 'furnace', boss: 'The Furnace', name: 'Fireproof' }, { id: 'final', boss: 'Pitch Black Robot', name: 'Untouchable' }];
+  let feat = null; // the achievement banner on screen
+  let wallet = { open: false, coins: 0, owned: [], worn: null, feats: [] };
+  function unhurt(b) { const f = FEATS.find(f => f.id === b.kind); if (b.touched || p.dead || !f) return; if (wallet.feats.includes(f.id)) return word('No damage!', mid(p), p.y - 14, '#ffe25c'); wallet.feats.push(f.id); earn(RULES.featCoins); feat = { name: f.name, n: 330 }; SND.play('medal'); }
   const earn = n => { wallet.coins += n; on.wallet?.(wallet); };
   const low = mk(W, H); let g = low.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,7 +63,7 @@ const G = (() => {
     cam = clamp(p.x - 150, 0, L.w * T - W);
   }
   const maxHp = () => Math.ceil((RULES.hearts + run.armor.length + SUITS.reduce((n, s) => n + (wallet.worn === 'ww2' || run.suits.includes(s.id) ? s.hearts : 0), 0)) / tough()), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  function begin(save) { run = Object.assign(newRun(save.name), save); loadLevel(run.level); populate(); placePlayer(); state = 'play'; SND.music(true); if (!run.cp) say(L.intro, 170); hud(); }
+  function begin(save) { run = Object.assign(newRun(save.name), save); loadLevel(run.level); populate(); placePlayer(); state = 'play'; feat = null; SND.music(true); if (!run.cp) say(L.intro, 170); hud(); }
   const say = (s, n = 110) => { msg = { s, n }; };
 
   // ---- world queries ----
@@ -86,7 +90,7 @@ const G = (() => {
   // ---- the hero ----
   const cruel = () => boss && boss.kind === 'final'; // his shells take RULES.shell hearts, everything else of his takes 2, and the hero blinks for less time
   function hurt(n = 1, from) {
-    if (p.inv || p.dead || state !== 'play') return; p.hp -= n; run.hurts++; p.inv = cruel() ? 50 : 75; SND.play('hurt'); shake = 6; freeze = 4; puff(mid(p), p.y + 8, '#e63946', 8);
+    if (p.inv || p.dead || state !== 'play') return; p.hp -= n; run.hurts++; if (boss && !boss.dead) boss.touched = true; p.inv = cruel() ? 50 : 75; SND.play('hurt'); shake = 6; freeze = 4; puff(mid(p), p.y + 8, '#e63946', 8);
     if (from !== undefined) { p.vx = mid(p) < from ? -2.6 : 2.6; p.vy = -2.4; p.knock = 12; }
     if (p.dis) undress(); if (p.hp <= 0) { p.hp = 0; p.dead = 1; p.vy = -4; SND.play('dead'); say('Up you get, knight!', 120); }
     hud();
@@ -167,7 +171,7 @@ const G = (() => {
       for (let x = Math.floor(r.x / T); x <= Math.floor((r.x + r.w) / T); x++) for (let y = Math.floor(r.y / T); y <= Math.floor((r.y + r.h) / T); y++) breakCrate(x, y);
     }
     L.checkpoints.forEach((c, i) => { if (i + 1 > run.cp && p.x > c[0] * T) { run.cp = i + 1; p.hp = Math.min(maxHp(), p.hp + 2); SND.play('check'); word('Checkpoint', c[0] * T + 8, c[1] * T - 40, '#ffd23f'); hud(); on.save?.(run); } });
-    if (!arena && L.arena && !boss && p.x > L.arena.trigger * T) { arena = true; const [x, y] = L.arena.boss; const kind = L.arena.kind, h = { baron: 41, cyclone: 34, clank: 42, furnace: 44, final: 100 }[kind]; boss = { t: 'boss', kind: L.arena.kind, x: x * T - 14, y: -40, floor: y * T - h, w: 28, h, max: (RULES[kind] || RULES.bossBar * RULES.bossBars) * tough(), vx: 0, vy: 0, dir: -1, hurt: 0, mode: 'drop', n: 0, last: '' }; boss.hp = boss.max; boss.bars = boss.max / tough(); if (run.hard && run.stage) { boss.second = true; boss.max *= 2; boss.hp = boss.max; } shots = []; warn = null; SND.music(true, true); say(L.arena.name + '!', 120); }
+    if (!arena && L.arena && !boss && p.x > L.arena.trigger * T) { arena = true; const [x, y] = L.arena.boss; const kind = L.arena.kind, h = { baron: 41, cyclone: 34, clank: 42, furnace: 44, final: 100 }[kind]; boss = { t: 'boss', kind: L.arena.kind, x: x * T - 14, y: -40, floor: y * T - h, w: 28, h, max: (RULES[kind] || RULES.bossBar * RULES.bossBars) * tough(), vx: 0, vy: 0, dir: -1, hurt: 0, mode: 'drop', n: 0, last: '' }; boss.hp = boss.max; boss.bars = boss.max / tough(); if (run.hard && run.stage) { boss.second = boss.touched = true; boss.max *= 2; boss.hp = boss.max; } shots = []; warn = null; SND.music(true, true); say(L.arena.name + '!', 120); }
   }
 
   // ---- villains ----
@@ -215,7 +219,7 @@ const G = (() => {
     if (b.hp <= 0 && run.hard && !b.second) { b.second = true; b.rise = 110; b.max *= 2; shots = []; echo = []; wx.strikes = []; wx.mode = 'still'; run.stage = 1; on.save?.(run); SND.play('slam'); SND.play('dead'); shake = 12; say('Second stage!', 130); for (const d of [-1, 0, 1]) drop('heart', mid(p) + d * 16, p.y, d); }
     if (b.rise) { b.rise--; b.hp = Math.max(1, Math.round(b.max * (1 - b.rise / 110))); if (b.rise % 8 === 0) { puff(mid(b) + (Math.random() - .5) * 40, b.y + Math.random() * b.h, b.rise % 16 ? '#c77dff' : '#ff4d5e', 8, 2); shake = Math.max(shake, 3); } if (!b.rise) { Object.assign(b, { hp: b.max, mode: 'drop', n: 0, vx: 0, vy: 0, fed: 0, took: 0, shots: 0, hops: 0, laps: 0, again: false }); SND.play('boom'); } return true; }
     if (b.second && b.n % 12 === 0) puff(mid(b) + (Math.random() - .5) * 30, b.y + Math.random() * b.h, '#c77dff', 2, 1);
-    if (b.hp <= 0) { b.dead = 1; shots = []; wx.strikes = []; wx.mode = 'still'; run.kos++; SND.play('slam'); return true; }
+    if (b.hp <= 0) { b.dead = 1; shots = []; wx.strikes = []; wx.mode = 'still'; run.kos++; SND.play('slam'); unhurt(b); return true; }
   }
   function bump(b) { if (p.dead || !hitBox(p, b)) return; const d = mid(p) - mid(b); if (p.vy > .6 && p.y + p.h < b.y + 14) { p.vy = -4.35; p.vx = d < 0 ? -2.4 : 2.4; p.knock = 10; damage(b, RULES.stomp, mid(p)); } else if (b.mode !== 'dizzy') hurt(cruel() ? 2 : 1, mid(b)); }
   // Captain Cyclone: flying planks, a gale, and a spin across the arena that leaves him dizzy
@@ -389,7 +393,7 @@ const G = (() => {
   }
   function step() {
     mouse = state === 'play' ? cursor : null; if (view) view.canvas.style.cursor = mouse ? 'none' : '';
-    t++; if (msg && --msg.n <= 0) msg = null; if (shake) shake--;
+    t++; if (msg && --msg.n <= 0) msg = null; if (feat && --feat.n <= 0) feat = null; if (shake) shake--;
     if (state === 'won') { wonT++; weather(); p.vy = Math.min(p.vy + .27, 5); p.vx = 0; move(p); if (wonT % 5 === 0 && wonT < 260) fx.push({ x: cam + Math.random() * W, y: -4, vx: (Math.random() - .5), vy: 1, n: 160, col: ['#ffd23f', '#ff6b8b', '#4cc9f0', '#fff', '#edc386'][wonT % 5 | Math.random() * 5], s: 3, soft: 1 }); if (wonT === 150) on.won?.(run, L); }
     if (state === 'play') { if (freeze) { freeze--; return; } run.time++; p.seen = false; glide(); hero(); foes.forEach(villain); foes = foes.filter(f => !f.dead); if (boss) ({ baron, cyclone, clank, furnace, final })[boss.kind](); sky(); if (run.hard) twins(); shots.forEach(fly); shots = shots.filter(s => s.n > 0); items.forEach(i => state === 'play' && item(i)); items = items.filter(i => !i.gone); if (state === 'play') weather();
       if (toy) { toy.n--; toy.vy = Math.min(toy.vy + .27, 5); if (toy.ground) toy.vx = Math.sin(t / 14) * .8; move(toy); if (toy.n % 24 === 0) SND.play('toy'); if (toy.n <= 0 || toy.y > H) { puff(toy.x, toy.y, '#fff', 6); toy = null; } }
@@ -507,6 +511,8 @@ const G = (() => {
     if (warn && t % 10 < 6) { const X = warn.left ? 4 : W - 14, d = warn.left ? 1 : -1; g.fillStyle = INK; g.fillRect(X - 1, warn.y - 6, 12, 13); g.fillStyle = '#ff4d5e'; g.fillRect(X, warn.y - 5, 10, 11); g.fillStyle = '#fff'; g.fillRect(X + 4, warn.y - 3, 2, 4); g.fillRect(X + 4, warn.y + 2, 2, 2); }
     if (boss && !boss.dead) { text(g, L.arena.name + (boss.second ? ': stage 2' : ''), W / 2, 6); const n = boss.bars, two = boss.max / n, w = n > 34 ? 7 : n > 20 ? 9 : 10, x0 = Math.round(W / 2 - n * w / 2); for (let i = 0; i < n; i++) { const x = x0 + i * w; g.fillStyle = INK; g.fillRect(x - 1, 20, w, 8); g.fillStyle = '#5a4d70'; g.fillRect(x, 21, w - 2, 6); g.fillStyle = boss.second ? (i < n / 2 ? '#d6336c' : '#c77dff') : i < n / 2 ? '#ff4d5e' : '#ff9f3f'; g.fillRect(x, 21, Math.ceil(clamp(boss.hp / two - i, 0, 1) * (w - 2)), 6); } }
     if (mouse && state === 'play') { const X = Math.round(mouse.x), Y = Math.round(mouse.y); for (const [c, o] of [[INK, 1], ['#ff4d5e', 0]]) { g.fillStyle = c; for (const [a, b, w, h] of [[-7, -1, 4, 2], [3, -1, 4, 2], [-1, -7, 2, 4], [-1, 3, 2, 4]]) g.fillRect(X + a - o, Y + b - o, w + o * 2, h + o * 2); } g.fillStyle = '#fff'; g.fillRect(X - 1, Y - 1, 2, 2); }
+    if (boss && !boss.dead && !boss.touched && FEATS.some(f => f.id === boss.kind) && !wallet.feats.includes(boss.kind)) { g.drawImage(S.medal.r, W - 16, 32); text(g, 'No damage yet', W - 126, 33, '#ffe25c', 'left'); }
+    if (feat) { const y = calm ? 8 : Math.round(8 - 50 * Math.max(0, (feat.n - 312) / 18, (18 - feat.n) / 18)), x = W / 2 - 100; g.fillStyle = INK; g.fillRect(x, y, 200, 40); g.fillStyle = '#ffd23f'; g.fillRect(x + 2, y + 2, 196, 36); g.fillStyle = '#3a2f55'; g.fillRect(x + 4, y + 4, 192, 32); g.drawImage(S.medal.r, x + 10, y + 9, S.medal.r.width * 2, S.medal.r.height * 2); text(g, 'Achievement!', x + 32, y + 8, '#fff', 'left'); text(g, feat.name, x + 32, y + 22, '#ffe25c', 'left'); text(g, '+' + RULES.featCoins, x + 154, y + 8, '#ffe25c', 'left'); }
     if (msg) text(g, msg.s, W / 2, 62, '#ffd23f');
     if (view) { const k = out.k; view.imageSmoothingEnabled = false; view.drawImage(low, 0, 0, W * k, H * k); }
   }
@@ -514,7 +520,7 @@ const G = (() => {
   let last = 0, acc = 0, raf;
   function loop(now) { raf = requestAnimationFrame(loop); acc += Math.min(100, now - last); last = now; let n = 0; while (acc >= 1000 / 60 && n++ < 6) { if (state !== 'paused') step(); acc -= 1000 / 60; } if (n) draw(); }
   function boot(canvas) { const fit = () => { const w = canvas.clientWidth * (devicePixelRatio || 1), k = clamp(Math.ceil(w / W), 1, 5); if (canvas.width !== W * k) { canvas.width = W * k; canvas.height = H * k; } out.k = k; }; out = { k: 1 }; view = canvas.getContext('2d'); new ResizeObserver(fit).observe(canvas); fit(); run = newRun(''); loadLevel(0); populate(); raf = requestAnimationFrame(loop); }
-  return { boot, begin, newRun, kit, on, SUITS, keys, hit, step, draw, pick, pace, aimAt(x, y) { cursor = x == null ? null : { x: clamp(x, 0, W), y: clamp(y, 0, H) }; }, WEAPONS, RULES, OUTFITS, look, get wallet() { return wallet; }, set wallet(w) { wallet = w; }, hud, get state() { return state; }, stop: () => cancelAnimationFrame(raf), clear() { for (const k in keys) keys[k] = false; for (const k in hit) hit[k] = false; },
+  return { boot, begin, newRun, kit, on, SUITS, keys, hit, step, draw, pick, pace, aimAt(x, y) { cursor = x == null ? null : { x: clamp(x, 0, W), y: clamp(y, 0, H) }; }, WEAPONS, RULES, OUTFITS, FEATS, look, get wallet() { return wallet; }, set wallet(w) { wallet = w; }, hud, get state() { return state; }, stop: () => cancelAnimationFrame(raf), clear() { for (const k in keys) keys[k] = false; for (const k in hit) hit[k] = false; },
     pause(v) { if (v && state === 'play') state = 'paused'; else if (!v && state === 'paused') state = 'play'; return state === 'paused'; }, title(i = 0) { state = 'title'; run = newRun(''); loadLevel(i); populate(); SND.music(false); on.hint?.(null); },
     get peek() { return { p, foes, shots, items, boss, run, cam, warn, wx, movers, arena, L, tile, solid }; } };
 })();

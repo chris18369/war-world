@@ -51,6 +51,7 @@ const ART = (() => {
   S.clownNose = spr(['rr','rr'], null);
   S.clownKit = spr(['w.ww.ww.ww','.wwwwwwww.','..w..O....','.....,..O.','..O.....,.','...,..O...'], null);
   S.catEars = spr(['..a.......a...','.aaa.....aaa..','.a^aa...aa^a..','.a^^aaaaa^^a..']);
+  S.medal = spr(['rrr.rrr','.rrrrr.','..YYY..','.YwYYO.','YwYYYOO','YYYYYOO','.YYYOO.','..OOO..']);
   S.coin = spr(['.YOO.','YOwOO','YOOOO','YOOOO','.YOO.']); S.coin2 = spr(['.O.','YwO','YOO','YOO','.O.']);
   S.helmet = spr(['.....rrrr.....','....rrRcccc...','...cCCccccc...','..cCCccccccc..','..cCcccccccd..','..tttttttttt..','..cckkkkkkkkk.','..cckkGkkkGkk.','..cccccccccd..','...ccdcdcdc...','....cccccc....']);
   S.maskHat = spr(['..............','..............','..............','..............','.kkkkkkkkkkkk.','.kkkkwkkkkwkk.','..kkkkk.kkkkk.']);

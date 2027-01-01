@@ -54,6 +54,8 @@ input{flex:1 1 150px;height:48px;padding:0 12px;font-size:20px;background:#fff;b
 #coins{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:6px;pointer-events:none;padding:2px 10px;background:var(--ink);color:#ffe25c;border-radius:4px;font:400 14px/1.7 var(--px)}#coins .ic,#purse .ic{width:20px;height:20px}
 #purse{display:inline-flex;align-items:center;gap:8px;color:#ffe25c;font:400 18px/1.4 var(--px)}
 #counter{align-items:center;gap:8px 24px}#shop i{font:400 .78em var(--px)}#shopsay{min-height:1.35em;font-weight:600}
+#more .go{font-size:16px;padding:0 9px}#cont{flex:1 1 200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#feats .row{align-items:center;gap:8px 24px}#feats p{margin:0;font-weight:600}#feats i{font:400 .78em var(--px)}#medals{list-style:none;margin:0;padding:0;width:min(560px,100%);display:grid;gap:4px;text-align:left}#medals li{display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:4px;line-height:1.25}#medals li div{flex:1}#medals b,#medals div span{display:block}#medals .ic{width:28px;height:32px;flex:none}#medals li:not(.have)>.ic{filter:grayscale(1) opacity(.45)}#medals .end{display:flex;align-items:center;gap:6px;font:400 14px/1.4 var(--px)}#medals .end .ic{width:20px;height:20px}
 #racks{display:grid;grid-template-columns:repeat(4,minmax(0,160px));gap:10px;width:min(680px,100%);justify-content:center}
 .rack{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:4px;font-size:16px;line-height:1.2}.rack canvas{width:72px;height:96px;image-rendering:pixelated}.rack b{font-size:18px}.rack span{flex:1}.rack button{width:100%;min-height:44px;padding:4px;font-weight:700;background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:4px}.rack button.have{background:var(--light);color:var(--ink)}.rack button[aria-disabled=true]{background:#d8cdb6;color:#5b5040}
 .go.alt{background:var(--light);color:var(--ink)}
@@ -67,7 +69,7 @@ kbd{font:400 14px/1.6 var(--px);display:inline-block;min-width:28px;text-align:c
 #pad button{height:54px;padding:0;background:var(--light);border:3px solid var(--ink);border-radius:8px;font-weight:700;font-size:16px;touch-action:none}
 #pad button.on{background:var(--paper)}#pad .big{background:var(--red);color:#fff}#pad .wide{grid-column:span 2}
 @media(pointer:coarse){#pad{display:flex}.keys{display:none}#area{flex:0 1 auto}}
-@media(max-width:600px){#tv::before,#tv::after{display:none}main{padding-inline:16px}.slot{min-width:44px;padding:3px}#hint{font-size:14px;padding:2px 8px;top:2%}#tv{border-width:6px}.over:not(.dim){padding:6px}#racks{grid-template-columns:repeat(2,minmax(0,1fr))}#title.over,#won.over,#shop.over{position:static}#title .note,#won .note{font-size:16px}#title h1{padding:12px 0}#tv:has(#title:not([hidden])),#tv:has(#won:not([hidden])),#tv:has(#shop:not([hidden])){height:auto!important}#tv:has(#title:not([hidden])) canvas,#tv:has(#won:not([hidden])) #game,#tv:has(#shop:not([hidden])) #game{position:absolute;inset:0;object-fit:cover}#title,#won,#shop{position:relative!important}}
+@media(max-width:600px){#tv::before,#tv::after{display:none}main{padding-inline:16px}.slot{min-width:44px;padding:3px}#hint{font-size:14px;padding:2px 8px;top:2%}#tv{border-width:6px}.over:not(.dim){padding:6px}#racks{grid-template-columns:repeat(2,minmax(0,1fr))}#title.over,#won.over,#shop.over,#feats.over{position:static}#title .note,#won .note{font-size:16px}#title h1{padding:12px 0}#tv:has(#title:not([hidden])),#tv:has(#won:not([hidden])),#tv:has(#shop:not([hidden])),#tv:has(#feats:not([hidden])){height:auto!important}#tv:has(#title:not([hidden])) canvas,#tv:has(#won:not([hidden])) #game,#tv:has(#shop:not([hidden])) #game,#tv:has(#feats:not([hidden])) #game{position:absolute;inset:0;object-fit:cover}#title,#won,#shop,#feats{position:relative!important}}
 </style>
 </head>
 <body>
@@ -87,14 +89,15 @@ kbd{font:400 14px/1.6 var(--px);display:inline-block;min-width:28px;text-align:c
       <div class="note">
         <p>One kid wants to be a knight, and a knight needs armor.</p>
         <label for="hero-name">Name your hero</label>
-        <div class="row"><input id="hero-name" maxlength="12" spellcheck="false"><button class="go">Start</button><button type="button" class="go alt" id="toshop">Shop</button></div>
+        <div class="row"><input id="hero-name" maxlength="12" spellcheck="false"><button class="go">Start</button></div>
         <div class="row" id="levels" role="group" aria-label="Level"></div>
         <div class="row" id="modes" role="group" aria-label="Difficulty" aria-describedby="mode-text"><button type="button" class="pick">Normal</button><button type="button" class="pick">Hard</button></div>
         <p id="mode-text"></p>
         <p id="need" role="alert" hidden>Your hero needs a name first.</p>
-        <button type="button" id="cont" class="go alt" hidden></button>
+        <div class="row" id="more"><button type="button" id="cont" class="go alt" hidden></button><button type="button" class="go alt" id="toshop">Shop</button><button type="button" class="go alt" id="tofeats">Achievements</button></div>
       </div>
     </form>
+    <div id="feats" class="over dim" hidden><div class="row"><h2>Achievements</h2><button type="button" class="go alt" id="featsback">Back to title</button></div><p id="featsay"></p><ul id="medals"></ul></div>
     <div id="shop" class="over dim" hidden><div class="row" id="counter"><h2>Shop</h2><div id="purse"></div><button type="button" class="go alt" id="leave">Back to title</button></div><div id="racks"></div><div id="shopsay" role="status"></div></div>
     <div id="paused" class="over dim" hidden><h2>Paused</h2><div class="row"><button class="go" id="resume">Keep going</button><button class="go alt" id="quit">Back to title</button></div></div>
     <div id="won" class="over dim" hidden>
@@ -111,14 +114,14 @@ kbd{font:400 14px/1.6 var(--px);display:inline-block;min-width:28px;text-align:c
     <button class="sys" id="pace">Running</button><button class="sys" id="pause">Pause</button><button class="sys" id="mute">Sound on</button>
   </footer>
 </main>
-<script src="art.js?v=00b61dd0"></script>
-<script src="audio.js?v=00b61dd0"></script>
-<script src="level1.js?v=00b61dd0"></script>
-<script src="level2.js?v=00b61dd0"></script>
-<script src="level3.js?v=00b61dd0"></script>
-<script src="level4.js?v=00b61dd0"></script>
-<script src="level5.js?v=00b61dd0"></script>
-<script src="game.js?v=00b61dd0"></script>
+<script src="art.js?v=2fabcbfa"></script>
+<script src="audio.js?v=2fabcbfa"></script>
+<script src="level1.js?v=2fabcbfa"></script>
+<script src="level2.js?v=2fabcbfa"></script>
+<script src="level3.js?v=2fabcbfa"></script>
+<script src="level4.js?v=2fabcbfa"></script>
+<script src="level5.js?v=2fabcbfa"></script>
+<script src="game.js?v=2fabcbfa"></script>
 <script>
 {
 const $ = id => document.getElementById(id), S = ART.S, show = (id, v) => { $(id).hidden = !v; };
@@ -172,8 +175,8 @@ G.on.won = (r, L) => {
   $('stats').replaceChildren(...[['Time', (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0')], ['Scraps', r.scraps], ['Villains beaten', r.kos], ['Hits taken', r.hurts]].map(([a, b]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; d.append(t, v); return d; }));
   show('won', true); fit(); $(more ? 'next' : 'wonshop').focus();
 };
-function play(r) { SND.start(); show('title', false); show('won', false); show('paused', false); show('shop', false); purse(); document.activeElement?.blur(); G.clear(); lastHud = ''; G.begin(r); fit(); }
-function title() { G.title(level); show('shop', false); purse(); show('need', false); $('toshop').textContent = G.wallet.open ? 'Shop' : 'Shop (locked)'; show('paused', false); show('won', false); show('hint', false); show('title', true); show('cont', saved); if (saved) $('cont').textContent = 'Continue as ' + saved.name + ', Level ' + NUM[saved.level || 0] + (saved.hard ? ', Hard' : ''); fit(); }
+function play(r) { SND.start(); show('title', false); show('won', false); show('paused', false); show('shop', false); show('feats', false); purse(); document.activeElement?.blur(); G.clear(); lastHud = ''; G.begin(r); fit(); }
+function title() { G.title(level); show('shop', false); show('feats', false); purse(); show('need', false); $('toshop').textContent = G.wallet.open ? 'Shop' : 'Shop (locked)'; show('paused', false); show('won', false); show('hint', false); show('title', true); show('cont', saved); if (saved) $('cont').textContent = 'Continue as ' + saved.name + ', Level ' + NUM[saved.level || 0] + (saved.hard ? ', Hard' : ''); fit(); }
 // the shop
 const digits = (e, s) => e.replaceChildren(...String(s).split(/(\d+)/).map(x => { if (!/^\d/.test(x)) return x; const i = document.createElement('i'); i.textContent = x; return i; })); // numbers in the chunkier font, where a 2 can't pass for an 8
 const coin = n => [cached('coin'), n];
@@ -190,6 +193,12 @@ function shop(say = '') {
       if (!have) { w.coins -= o.price; w.owned.push(o.id); SND.play('buy'); if (o.id !== 'robot') w.worn = o.id; } else { w.worn = on ? null : o.id; SND.play('disguise'); } bank(); shop(!have ? o.name + ' is yours!' : ''); };
     card.append(pic, name, text, b); return card; })); if (had) $('racks').querySelector('[data-id=' + had + ']')?.focus(); fit();
 }
+// achievements
+function feats() {
+  const got = G.wallet.feats; if (G.state !== 'title') G.title(level); show('title', false); show('feats', true); digits($('featsay'), 'Beat a boss without losing a heart. ' + got.length + ' of ' + G.FEATS.length + ' earned.');
+  $('medals').replaceChildren(...G.FEATS.map(f => { const li = document.createElement('li'), name = document.createElement('b'), who = document.createElement('span'), end = document.createElement('span'), have = got.includes(f.id); li.className = have ? 'have' : ''; name.textContent = f.name; who.textContent = f.boss; end.className = 'end'; if (have) end.textContent = 'Earned'; else end.append(...coin(G.RULES.featCoins)); end.setAttribute('aria-label', have ? 'Earned' : 'Worth ' + G.RULES.featCoins + ' coins'); const t = document.createElement('div'); t.append(name, who); li.append(cached('medal'), t, end); return li; })); $('featsback').focus(); fit();
+}
+$('tofeats').onclick = feats; $('featsback').onclick = () => { title(); $('tofeats').focus(); };
 $('toshop').onclick = () => shop(); $('wonshop').onclick = () => shop(); $('leave').onclick = () => title();
 function pause(v) { if (G.state !== 'play' && G.state !== 'paused') return; const on = G.pause(v); show('paused', on); SND.music(!on, !!G.peek.boss); G.clear(); if (on) $('resume').focus(); else document.activeElement?.blur(); }
 $('title').addEventListener('submit', e => { e.preventDefault(); const n = $('hero-name').value.trim(); $('need').textContent = 'Your hero needs a name first.'; show('need', !n); if (!n) return $('hero-name').focus(); try { localStorage.setItem('ww-name', n); } catch {} store(null); play({ ...G.kit(n, level, level && gear), hard }); });
@@ -215,7 +224,7 @@ for (const b of $('pad').querySelectorAll('button')) { const k = b.dataset.k, up
 
 const start = d => {
   G.boot($('game')); let s = d?.save; try { s ||= JSON.parse(localStorage.getItem('ww-save')); $('hero-name').value = d?.name || localStorage.getItem('ww-name') || ''; } catch {}
-  saved = valid(s) ? s : null; try { gear = goodGear(JSON.parse(localStorage.getItem('ww-gear'))); level = +localStorage.getItem('ww-level') || 0; } catch {} try { const w = d?.wallet || JSON.parse(localStorage.getItem('ww-shop')); if (w && w.coins >= 0 && Array.isArray(w.owned)) G.wallet = { open: !!w.open, coins: Math.floor(w.coins), owned: G.OUTFITS.map(o => o.id).filter(id => w.owned.includes(id)), worn: w.owned.includes(w.worn) && w.worn !== 'robot' ? w.worn : null }; } catch {} if (gear?.armor.includes('shield')) G.wallet.open = true; // he beat the last level before there was a shop
+  saved = valid(s) ? s : null; try { gear = goodGear(JSON.parse(localStorage.getItem('ww-gear'))); level = +localStorage.getItem('ww-level') || 0; } catch {} try { const w = d?.wallet || JSON.parse(localStorage.getItem('ww-shop')); if (w && w.coins >= 0 && Array.isArray(w.owned)) G.wallet = { open: !!w.open, coins: Math.floor(w.coins), owned: G.OUTFITS.map(o => o.id).filter(id => w.owned.includes(id)), worn: w.owned.includes(w.worn) && w.worn !== 'robot' ? w.worn : null, feats: G.FEATS.map(f => f.id).filter(id => Array.isArray(w.feats) && w.feats.includes(id)) }; } catch {} if (gear?.armor.includes('shield')) G.wallet.open = true; // he beat the last level before there was a shop
   try { hard = localStorage.getItem('ww-hard') === '1'; } catch {} title(); choose(level); mode(hard); reserve(); fit();
 };
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ save: saved, wallet: G.wallet, name: $('hero-name').value }));
