@@ -74,6 +74,7 @@ const ART = (() => {
   S.scrap = spr(['.CCCCC.','CcccccC','CcdcdcC','CcccccC','.ddddd.']); S.scrap2 = spr(['..CC..','..Cc..','..Cc..','..Cc..','..dd..']);
   S.bolt = spr(['.kkkkkk.','kkrrrrkk','kkrpprkk','kkrrrrkk','.kkkkkk.'], '#ffe9a8');
   S.fist = spr(['.sss..','sssss.','sspsss','ssssss','.pppp.']); S.gun = spr(['vvvvvvvvvvv','vuuuuuuuuuO','vvvvvvvvvvv','.dddv.v....','.ddd.v.....','.ddd.......']);
+  S.shotgun = spr(['.....vvvvvvvvvvvvv','....vuuuuuuuuuuuuO','dddvvvvvvvvvvvvvvv','dddd.v.dDDDd......','ddd....dddd.......','dd................']); S.buck = spr(['OO','OO']);
   S.mg = spr(['.......uu...........','vvvvvvvvvvvvvv......','vuuuuuuuuuuuuvvvvvvv','vvvvvvvvvvvvvvuuuuuO','dd.dv..rRr..vvvvvvvv','d..dd..rRr..........','...dd..rRr..........']); S.round = spr(['OOww']);
   S.shot = spr(['OOOOww','oOOwww','OOOOww']);
   S.dart = spr(['rr..........','.rrwwwwww...','..Owwwwwwwoo','.rrTTTTTT...','rr..........']);

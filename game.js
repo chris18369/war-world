@@ -5,14 +5,14 @@ const G = (() => {
   // Level Three (Claude's numbers): Sir Clank has 26 lives; a guard is a robot whose shield stops the first hit.
   // Level Two (Claude's numbers): Captain Cyclone has 25 lives; wind is how hard gusts push; twisterSpeed is how fast the tornado chases.
   // the designer's rules: robbers have 1 life, robots 3; fists take 1, the cardboard sword 2, guns 5. The boss has bossBars x bossBar lives.
-  // Machine gun (the designer's rule): any villain has a 20% chance of dropping one, with 100 bullets. Claude's numbers: a bullet takes 1, or half that from a boss
-  const RULES = { mgChance: .2, mgBullets: 100, mgHit: 1, hearts: 10, lives: { crook: 1, robot: 3, drone: 3, launcher: 3, glider: 1, guard: 3, bomber: 1, saucer: 3 }, bossBar: 10, fists: 1, sword: 2, gun: 5, sling: 2, stomp: 2, deflect: 5, gunShots: 4, disguise: 720, bossBars: 2, cyclone: 25, clank: 26, furnace: 28, final: 50, shell: 3, wind: .55, twisterSpeed: 1.3 };
+  // Machine gun (the designer's rule): any villain has a 5% chance of dropping one, with 100 bullets, and a 5% chance of a shotgun instead. Claude's numbers: 20 shells, 8 pellets a shell, 1 life a pellet, or half that from a boss. Claude's numbers: a bullet takes 1, or half that from a boss
+  const RULES = { mgChance: .05, mgBullets: 100, mgHit: 1, shotgunChance: .05, shells: 20, pellets: 8, hearts: 10, lives: { crook: 1, robot: 3, drone: 3, launcher: 3, glider: 1, guard: 3, bomber: 1, saucer: 3 }, bossBar: 10, fists: 1, sword: 2, gun: 5, sling: 2, stomp: 2, deflect: 5, gunShots: 4, disguise: 720, bossBars: 2, cyclone: 25, clank: 26, furnace: 28, final: 50, shell: 3, wind: .55, twisterSpeed: 1.3 };
   // Hard (the designer's rule): half the hearts, and every enemy and boss has double the lives and fires double the projectiles
   const tough = () => run && run.hard ? 2 : 1;
   const SPEED = { run: 1.75, walk: 1.25, sneak: .75 }; // pixels a step; jumps always carry at running speed, so every gap works in both modes
   // Suits of armor: beat this many of a kind of villain and the suit drops. Hearts add together.
   const SUITS = [{ id: 'iron', name: 'Iron armor', kind: 'crooks', need: 1, hearts: 3 }, { id: 'gold', name: 'Gold armor', kind: 'robots', need: 1, hearts: 5 }, { id: 'diamond', name: 'Diamond armor', kind: 'crooks', need: 10, hearts: 8 }, { id: 'titanium', name: 'Titanium armor', kind: 'robots', need: 10, hearts: 13 }];
-  const WEAPONS = { fists: 'Fists', sword: 'Cardboard sword', sling: 'Slingshot', gun: 'Gun', mg: 'Machine gun' };
+  const WEAPONS = { fists: 'Fists', sword: 'Cardboard sword', sling: 'Slingshot', gun: 'Gun', shotgun: 'Shotgun', mg: 'Machine gun' };
   const low = mk(W, H), g = low.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let L, bg, land, day, dark, wx = {}, movers = [], clock = 0, crumbs = {}, view, out, state = 'title', p, foes, items, shots, echo = [], fx, words, toy, warn, boss, cam = 0, shake = 0, freeze = 0, t = 0, amb = 0, arena = false, wonT = 0, msg = null;
@@ -20,13 +20,13 @@ const G = (() => {
   let cursor = null, mouse = null; // cursor: where the mouse points, in screen pixels. mouse: the same during play; null on touch screens or when the mouse leaves the page, which aims straight ahead
   const keys = {}, hit = {};
   const on = {}; // hooks the page fills in: hud, over, won, hint
-  const newRun = name => ({ name, level: 0, cp: 0, weapons: ['fists', 'sword'], cur: 'sword', ammo: 0, bullets: 0, boots: false, toys: 0, robotBox: 0, maskHat: 0, taken: [], scraps: 0, kos: 0, hurts: 0, time: 0, armor: [], suits: [], crooks: 0, robots: 0, walk: false, hard: false });
+  const newRun = name => ({ name, level: 0, cp: 0, weapons: ['fists', 'sword'], cur: 'sword', ammo: 0, bullets: 0, shells: 0, boots: false, toys: 0, robotBox: 0, maskHat: 0, taken: [], scraps: 0, kos: 0, hurts: 0, time: 0, armor: [], suits: [], crooks: 0, robots: 0, walk: false, hard: false });
 
   // what the hero brings into a level: his gear from the last one, or a starter bag if he jumps straight in
   const kit = (name, level, old) => { const r = Object.assign(newRun(name), { level }); if (!level) return r;
     r.armor = LEVELS.slice(0, level).map(l => l.armor); if (level > 1) Object.assign(r, { suits: ['iron', 'gold'], crooks: 5, robots: 5 }); if (level > 3) Object.assign(r, { suits: ['iron', 'gold', 'diamond'], crooks: 10, robots: 7 });
     Object.assign(r, { weapons: ['fists', 'sword', 'sling'], boots: true, toys: 2, robotBox: 1, maskHat: 1 }); if (!old) return r; const { armor, suits, crooks, robots } = r;
-    for (const k of ['weapons', 'cur', 'ammo', 'bullets', 'boots', 'toys', 'robotBox', 'maskHat', 'armor', 'suits', 'crooks', 'robots', 'walk']) r[k] = JSON.parse(JSON.stringify(old[k] ?? r[k])); // skipping a level never leaves him worse off than starting fresh
+    for (const k of ['weapons', 'cur', 'ammo', 'bullets', 'shells', 'boots', 'toys', 'robotBox', 'maskHat', 'armor', 'suits', 'crooks', 'robots', 'walk']) r[k] = JSON.parse(JSON.stringify(old[k] ?? r[k])); // skipping a level never leaves him worse off than starting fresh
     r.armor = [...new Set([...armor, ...r.armor])]; r.suits = [...new Set([...suits, ...r.suits])]; r.crooks = Math.max(crooks, r.crooks); r.robots = Math.max(robots, r.robots); r.boots = true; if (!r.weapons.includes('sling')) r.weapons.splice(2, 0, 'sling'); return r; };
   function loadLevel(i) { L = LEVELS[i]; L.base ??= L.map.map(r => r.slice()); L.map = L.base.map(r => r.slice()); day ||= ART.meadow(W, H); L.land ||= ART.terrain(L, T); land = L.land; bg = L.theme ? L.sky ||= ART[L.theme](W, H, day) : day; dark = null; if (L.storm) { bg = L.sky ||= ART.storm(W, H, day); dark = L.dark ||= ART.dusk(land, '#7482b4'); } SND.level(i); L.total ??= L.spawns.filter(s => s.t === 'scrap').length; }
   const SIZE = { robot: [14, 22], drone: [14, 22], crook: [12, 22], launcher: [14, 13], glider: [12, 22], guard: [14, 23], bomber: [12, 22], saucer: [26, 13] }, crooked = f => f.t === 'crook' || f.t === 'glider' || f.t === 'bomber';
@@ -96,6 +96,8 @@ const G = (() => {
     else if (run.cur === 'sling') { p.cd = 24; p.shoot = 10; SND.play('sling'); bullet('pellet', 4.8, { dmg: RULES.sling }); }
     else if (run.cur === 'mg') { p.cd = 6; p.shoot = 10; run.bullets--; SND.play('rattle'); const a = aim() + (Math.random() - .5) * .09; bullet('round', 7, { dmg: RULES.mgHit, light: 1 }, a);
       if (run.bullets <= 0) { run.weapons = run.weapons.filter(w => w !== 'mg'); run.cur = 'sword'; word('Out of bullets', mid(p), p.y - 14); } hud(); }
+    else if (run.cur === 'shotgun') { p.cd = 34; p.shoot = 12; run.shells--; SND.play('blast'); shake = Math.max(shake, 4); p.vx -= Math.cos(aim()) * 1.6; for (let i = 0; i < RULES.pellets; i++) bullet('buck', 6 + Math.random() * 1.2, { dmg: 1, light: 2, n: 24 }, aim() + (i - (RULES.pellets - 1) / 2) * .07);
+      if (run.shells <= 0) { run.weapons = run.weapons.filter(w => w !== 'shotgun'); run.cur = 'sword'; word('Out of shells', mid(p), p.y - 14); } hud(); }
     else { p.cd = 20; p.shoot = 10; run.ammo--; SND.play('shot'); SND.play('crate'); p.vx -= Math.cos(aim()) * .8; bullet('shot', 6.5, { dmg: RULES.gun });
       if (run.ammo <= 0) { run.weapons = run.weapons.filter(w => w !== 'gun'); run.cur = 'sword'; word('Out of shots', mid(p), p.y - 14); } hud(); }
   }
@@ -103,17 +105,17 @@ const G = (() => {
   const aim = () => mouse ? Math.atan2(mouse.y - handY(), mouse.x + Math.round(cam) - mid(p)) : p.dir > 0 ? 0 : Math.PI;
   const bullet = (t, v, o, a = aim()) => { const c = Math.cos(a), n = Math.sin(a); shots.push(shot(t, mid(p) + c * 11, handY() + n * 11, c * v, n * v, { mine: 1, ...o })); };
   const reach = () => mouse ? (([n, d]) => ({ x: mid(p) + Math.cos(aim()) * d - n / 2, y: handY() - 2 + Math.sin(aim()) * d - n / 2, w: n, h: n }))(run.cur === 'sword' ? [28, 13] : [17, 9]) : run.cur === 'sword' ? { x: p.dir > 0 ? p.x + 4 : p.x - 20, y: p.y - 5, w: 26, h: p.h + 5 } : { x: p.dir > 0 ? p.x + 4 : p.x - 9, y: p.y + 1, w: 15, h: p.h - 4 };
-  function damage(f, n, x, sneaky, light) { // light: a machine gun bullet, which doesn't stop the action and barely counts toward a boss shoving the hero away
-    if (light && f === boss && (f.ping = !f.ping)) { puff(x, f.y + f.h / 2, '#c9d7e3', 2, 1); return; } // bosses are armored: it takes two bullets to cost one a life
+  function damage(f, n, x, sneaky, light) { // light: a machine gun bullet, which doesn't stop the action and barely counts toward a boss shoving the hero away. 2: a shotgun pellet, which adds its number to the last one's
+    if (light && f === boss && (f.ping = !f.ping)) { puff(x, f.y + f.h / 2, '#c9d7e3', 2, 1); return; } // bosses are armored: it takes two bullets or pellets to cost one a life
     if (f.shield) { f.shield = false; f.stun = 30; f.mad = 150; f.dir = mid(f) > x ? -1 : 1; f.vx = -f.dir * 1.2; freeze = 3; SND.play('clank'); word('Clang!', mid(f), f.y - 12, '#c5f2ff'); fx.push({ pic: S.shield, x: mid(f), y: f.y + 6, vx: -f.dir * 2, vy: -4, n: 70 }); return; } // the first hit only knocks the shield away
     if (sneaky && f.t !== 'launcher' && f !== boss) { n *= 2; word('Sneak attack!', mid(f), f.y - 22, '#ffd23f'); }
-    if (f.mode === 'dizzy') { n *= 2; f.took = (f.took || 0) + n; } else if (f.kind && f.kind !== 'baron') f.fed = (f.fed || 0) + (light ? n / 3 : n); // dizzy bosses take double
+    if (f.mode === 'dizzy') { n *= 2; f.took = (f.took || 0) + n; } else if (f.kind && f.kind !== 'baron') f.fed = (f.fed || 0) + (light === 1 ? n / 3 : n); // dizzy bosses take double
     f.hp -= n; f.hurt = 8; f.bar = 120; if (f !== boss) { f.stun = 14; if (f.t !== 'launcher') f.vx = Math.sign(mid(f) - x) * 1.5; f.dir = mid(f) > x ? -1 : 1; f.mad = 150; }
-    word('-' + n, mid(f), f.y - 10, '#ff9f8f'); puff(mid(f), f.y + f.h / 2, crooked(f) ? '#fff' : '#ffd23f', light ? 2 : 5); if (!light) freeze = 3; SND.play('hit');
+    if (light === 2 && f.sum && f.sum.w.n > 50) { f.sum.n += n; f.sum.w.s = '-' + f.sum.n; } else { word('-' + n, mid(f), f.y - 10, '#ff9f8f'); f.sum = { n, w: words[words.length - 1] }; } puff(mid(f), f.y + f.h / 2, crooked(f) ? '#fff' : '#ffd23f', light ? 2 : 5); if (!light) freeze = 3; SND.play('hit');
     if (f.hp <= 0 && f !== boss) { f.dead = true; run.kos++; SND.play('ko'); puff(mid(f), f.y + 8, crooked(f) ? '#f0a03c' : '#9c9ca6', 18, 3); fx.push({ ghost: f, x: f.x, y: f.y, vx: Math.sign(mid(f) - x) * 1.2, vy: -3.5, n: 70 });
       const kind = crooked(f) ? 'crooks' : f.t === 'launcher' ? null : 'robots';
       if (kind) { run[kind]++; const s = SUITS.find(s => s.kind === kind && s.need === run[kind]); if (s && !run.suits.includes(s.id)) { drop('suit', mid(f), f.y + 6); items[items.length - 1].suit = s; } hud(); }
-      if (crooked(f)) drop('gun', mid(f), f.y + 8); else for (const d of [-1, 1]) drop('scrap', mid(f), f.y + 8, d); if (Math.random() < RULES.mgChance) drop('mg', mid(f), f.y, Math.sign(mid(p) - mid(f)) * 1.2); if (p.hp <= 4) drop('heart', mid(f), f.y, .4); }
+      if (crooked(f)) drop('gun', mid(f), f.y + 8); else for (const d of [-1, 1]) drop('scrap', mid(f), f.y + 8, d); const luck = Math.random(); if (luck < RULES.mgChance + RULES.shotgunChance) drop(luck < RULES.mgChance ? 'mg' : 'shotgun', mid(f), f.y, Math.sign(mid(p) - mid(f)) * 1.2); if (p.hp <= 4) drop('heart', mid(f), f.y, .4); }
   }
   const press = k => { const v = hit[k]; hit[k] = false; return v; };
   function hero() {
@@ -341,7 +343,7 @@ const G = (() => {
     else if (!p.inv && !p.dead && hitBox({ x: s.x + 1, y: s.y + 1, w: s.w - 2, h: s.h - 2 }, p)) { hurt(s.soft ? RULES.shell : cruel() ? 2 : 1, X - s.vx * 5); s.n = 0; }
     if (s.y > H + 20 || (s.mine && s.y < -30) || s.x < cam - 90 || s.x > cam + W + 90) s.n = 0;
   }
-  const NAMES = { boots: 'Spring boots', sling: 'Slingshot', robotBox: 'Robot disguise', maskHat: 'Crook disguise', toy: 'Wind-up mouse', gun: 'Gun', mg: 'Machine gun' };
+  const NAMES = { boots: 'Spring boots', sling: 'Slingshot', robotBox: 'Robot disguise', maskHat: 'Crook disguise', toy: 'Wind-up mouse', gun: 'Gun', shotgun: 'Shotgun', mg: 'Machine gun' };
   function item(i) {
     i.age = (i.age || 0) + 1;
     if (i.t === 'prize') i.y = Math.min(i.land, i.y + 1.2);
@@ -356,7 +358,7 @@ const G = (() => {
     else if (i.t === 'suit') { const was = maxHp(); run.suits.push(i.suit.id); const more = maxHp() - was; p.hp += more; SND.play('win'); p.inv = Math.max(p.inv, 60); puff(mid(p), p.y + 8, '#fff', 24, 3); say(i.suit.name + '! +' + more + (more === 1 ? ' heart' : ' hearts'), 150); }
     else { SND.play('item'); word(NAMES[i.t] + '!', mid(p), p.y - 16, '#ffd23f');
       if (i.t === 'boots') run.boots = true; else if (i.t === 'sling') { run.weapons.splice(2, 0, 'sling'); run.cur = 'sling'; } else if (i.t === 'toy') run.toys += i.must ? 2 : 1;
-      else if (i.t === 'gun') { if (!run.weapons.includes('gun')) run.weapons.push('gun'); run.ammo += RULES.gunShots; } else if (i.t === 'mg') { if (!run.weapons.includes('mg')) run.weapons.push('mg'); run.bullets += RULES.mgBullets; run.cur = 'mg'; } else run[i.t] += 2; }
+      else if (i.t === 'gun') { if (!run.weapons.includes('gun')) run.weapons.push('gun'); run.ammo += RULES.gunShots; } else if (i.t === 'mg') { if (!run.weapons.includes('mg')) run.weapons.push('mg'); run.bullets += RULES.mgBullets; run.cur = 'mg'; } else if (i.t === 'shotgun') { if (!run.weapons.includes('shotgun')) run.weapons.push('shotgun'); run.shells += RULES.shells; run.cur = 'shotgun'; } else run[i.t] += 2; }
     hud();
   }
   function win() { state = 'won'; wonT = 0; if (!run.armor.includes(L.armor)) run.armor.push(L.armor); p.hp = maxHp(); p.vx = 0; p.dis = null; shots = []; SND.play('win'); hud(); on.save?.(null); }
@@ -396,6 +398,7 @@ const G = (() => {
     g.save(); g.translate(Math.round(cx), Math.round(hand)); if (mouse) { const a = aim(); g.rotate(a); if (Math.cos(a) < 0) g.scale(1, -1); } else g.scale(d, 1);
     if (cur === 'sword') { if (p.atk > 9) put(S.swordUp, 4, -15); else { put(S.sword, 5, -2); g.fillStyle = '#fff'; if (p.atk > 3) for (let i = -8; i < 4; i++) g.fillRect(Math.round(Math.sqrt(Math.max(0, 260 - i * i * 3.4))) + 5, i - 1, i > -5 && i < 2 ? 3 : 1, 1); } }
     else if (cur === 'fists') { if (p.atk > 1) put(S.fist, p.atk > 5 ? 10 : 7, -3); }
+    else if (cur === 'shotgun') { const k = p.shoot > 8; put(S.shotgun, k ? -2 : 1, -3); if (k) { g.fillStyle = '#ff7a2f'; ART.disc(g, 21, -1, 5); g.fillStyle = '#ffe25c'; ART.disc(g, 20, -1, 3); } }
     else if (cur === 'mg') { const k = p.shoot > 7; put(S.mg, k ? 0 : 1, -4); if (k) { g.fillStyle = '#ffe25c'; ART.disc(g, 23, -2, 3); g.fillStyle = '#fff'; g.fillRect(22, -3, 3, 2); } }
     else put(S[cur], (cur === 'gun' ? 4 : 5) - (p.shoot > 6 ? 2 : 0), cur === 'gun' ? -3 : -4);
     g.restore();
@@ -427,7 +430,7 @@ const G = (() => {
     if (f.shield) put(S.shield, f.x + f.w / 2 + (f.dir > 0 ? 3 : -10), f.y + 7, f.dir);
     if (f.bar) pips(f); if (f.t !== 'launcher') { if (f.alert) text(g, '?', mid(f), f.y - 18, '#fff'); else if (f.mad > 110) text(g, '!', mid(f), f.y - 18, '#ff4d5e'); }
   }
-  const ICON = { scrap: 'scrap', heart: 'heart', boots: 'boots', sling: 'sling', robotBox: 'robotBox', maskHat: 'crook1', toy: 'toy', gun: 'gun', mg: 'mg' }, PRIZE = { helmet: 'helmet', chest: 'a_chest', gloves: 'a_gloves', boots: 'a_boots', shield: 'a_shield' };
+  const ICON = { scrap: 'scrap', heart: 'heart', boots: 'boots', sling: 'sling', robotBox: 'robotBox', maskHat: 'crook1', toy: 'toy', gun: 'gun', shotgun: 'shotgun', mg: 'mg' }, PRIZE = { helmet: 'helmet', chest: 'a_chest', gloves: 'a_gloves', boots: 'a_boots', shield: 'a_shield' };
   function draw() {
     const c = Math.round(cam), sx = shake && !calm ? Math.round((Math.random() - .5) * shake) : 0; g.setTransform(1, 0, 0, 1, 0, 0); const clear = L.storm ? wx.clear || 0 : 1, moat = L.theme === 'castle', hot = L.theme === 'volcano', gloom = clear < .5;
     for (const [b, a] of L.storm ? [[bg, 1], [day, clear]] : [[bg, 1]]) { if (!a) continue; g.globalAlpha = a; g.drawImage(b.sky, 0, 0);

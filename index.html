@@ -104,14 +104,14 @@ kbd{font:400 14px/1.6 var(--px);display:inline-block;min-width:28px;text-align:c
     <button class="sys" id="pace">Running</button><button class="sys" id="pause">Pause</button><button class="sys" id="mute">Sound on</button>
   </footer>
 </main>
-<script src="art.js?v=39ad99a4"></script>
-<script src="audio.js?v=39ad99a4"></script>
-<script src="level1.js?v=39ad99a4"></script>
-<script src="level2.js?v=39ad99a4"></script>
-<script src="level3.js?v=39ad99a4"></script>
-<script src="level4.js?v=39ad99a4"></script>
-<script src="level5.js?v=39ad99a4"></script>
-<script src="game.js?v=39ad99a4"></script>
+<script src="art.js?v=a5f8c67c"></script>
+<script src="audio.js?v=a5f8c67c"></script>
+<script src="level1.js?v=a5f8c67c"></script>
+<script src="level2.js?v=a5f8c67c"></script>
+<script src="level3.js?v=a5f8c67c"></script>
+<script src="level4.js?v=a5f8c67c"></script>
+<script src="level5.js?v=a5f8c67c"></script>
+<script src="game.js?v=a5f8c67c"></script>
 <script>
 {
 const $ = id => document.getElementById(id), S = ART.S, show = (id, v) => { $(id).hidden = !v; };
@@ -132,7 +132,7 @@ $('levels').append(...LEVELS.map((l, i) => { const b = document.createElement('b
 // keep room at the top for the fullest the hearts and gear can get, so that picking things up never resizes the screen
 function reserve() {
   const now = shown, e = $('hud'); if (!now) return; e.style.height = '';
-  G.on.hud({ hp: 45, max: 45, status: '', run: { ...G.newRun('WWWWWWWWWWWW'), hard: true, weapons: Object.keys(G.WEAPONS), ammo: 888, bullets: 888, scraps: 888, toys: 88, robotBox: 88, maskHat: 88, boots: true, armor: ['helmet', 'chest', 'gloves', 'boots', 'shield'] } }); let n = e.offsetHeight;
+  G.on.hud({ hp: 45, max: 45, status: '', run: { ...G.newRun('WWWWWWWWWWWW'), hard: true, weapons: Object.keys(G.WEAPONS), ammo: 888, bullets: 888, shells: 888, scraps: 888, toys: 88, robotBox: 88, maskHat: 88, boots: true, armor: ['helmet', 'chest', 'gloves', 'boots', 'shield'] } }); let n = e.offsetHeight;
   G.on.hud({ hp: 45, max: 45, status: '', run: { ...shown.run, suits: G.SUITS.map(s => s.id) } }); n = Math.max(n, e.offsetHeight);
   e.style.height = n + 'px'; lastHud = ''; G.on.hud(now);
 }
@@ -141,15 +141,15 @@ const fit = () => { const a = $('area'), touch = matchMedia('(pointer:coarse)').
 const areaWatch = new ResizeObserver(fit); areaWatch.observe($('area')); addEventListener('resize', () => { reserve(); fit(); }); document.fonts?.addEventListener('loadingdone', () => { reserve(); fit(); }); fit();
 
 $('armor').append(...['a_helmet', 'a_chest', 'a_gloves', 'a_boots', 'a_shield'].map(k => { const e = cached(k); e.classList.add('no'); return e; }));
-const WI = { fists: 'fist', sword: 'sword', sling: 'sling', gun: 'gun', mg: 'mg' };
+const WI = { fists: 'fist', sword: 'sword', sling: 'sling', gun: 'gun', shotgun: 'shotgun', mg: 'mg' };
 let shown = null; const most = n => n > 999 ? '999+' : n;
 G.on.hud = h => { shown = h;
-  const r = h.run, key = JSON.stringify([h.hp, h.max, h.dis, h.disT / 60 | 0, h.status, r.weapons, r.cur, r.ammo, r.bullets, r.toys, r.robotBox, r.maskHat, r.scraps, r.armor, r.name, r.boots, r.suits, r.crooks, r.robots, r.walk, r.hard]); if (key === lastHud) return; lastHud = key;
+  const r = h.run, key = JSON.stringify([h.hp, h.max, h.dis, h.disT / 60 | 0, h.status, r.weapons, r.cur, r.ammo, r.bullets, r.shells, r.toys, r.robotBox, r.maskHat, r.scraps, r.armor, r.name, r.boots, r.suits, r.crooks, r.robots, r.walk, r.hard]); if (key === lastHud) return; lastHud = key;
   $('pace').textContent = r.walk ? 'Walking' : 'Running';
   $('who').textContent = (r.name || 'War World') + (r.hard ? ' (Hard)' : '');
   $('hearts').replaceChildren(...Array.from({ length: h.max }, (_, i) => cached(i < h.hp ? 'heart' : 'heartOff'))); $('hearts').classList.toggle('many', h.max > 11); $('hearts').setAttribute('aria-label', h.hp + ' of ' + h.max + ' hearts');
   const slot = (k, label, n) => { const e = document.createElement('span'); e.className = 'slot'; e.title = label; e.setAttribute('aria-label', label + (n != null ? ': ' + n : '')); e.append(cached(k)); if (n != null) e.append(n); return e; };
-  const ws = r.weapons.map(w => { const b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.title = G.WEAPONS[w]; b.setAttribute('aria-label', G.WEAPONS[w]); b.setAttribute('aria-pressed', w === r.cur); b.append(cached(WI[w])); if (w === 'gun') b.append(most(r.ammo)); if (w === 'mg') b.append(most(r.bullets)); b.onclick = () => { G.pick(w); b.blur(); }; return b; });
+  const ws = r.weapons.map(w => { const b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.title = G.WEAPONS[w]; b.setAttribute('aria-label', G.WEAPONS[w]); b.setAttribute('aria-pressed', w === r.cur); b.append(cached(WI[w])); if (w === 'gun') b.append(most(r.ammo)); if (w === 'mg') b.append(most(r.bullets)); if (w === 'shotgun') b.append(most(r.shells)); b.onclick = () => { G.pick(w); b.blur(); }; return b; });
   const xs = [slot('scrap', 'Cardboard scraps', r.scraps)]; if (r.robotBox) xs.push(slot('robotBox', 'Robot disguises', r.robotBox)); if (r.maskHat) xs.push(slot('crook1', 'Crook disguises', r.maskHat)); if (r.toys) xs.push(slot('toy', 'Wind-up mice', r.toys)); if (r.boots) xs.push(slot('boots', 'Spring boots'));
   $('bag').replaceChildren(...ws, ...xs); $('bag').style.flexWrap = 'wrap';
   $('suits').replaceChildren(...G.SUITS.map(s => { const have = r.suits.includes(s.id), e = slot('suit_' + s.id, s.name + ', +' + s.hearts / (r.hard ? 2 : 1) + ' hearts. ' + (have ? 'Won' : 'Beat ' + s.need + ' ' + s.kind), have ? '+' + s.hearts / (r.hard ? 2 : 1) : Math.min(s.need, r[s.kind]) + '/' + s.need); e.classList.toggle('no', !have); return e; }));
