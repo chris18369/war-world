@@ -4,9 +4,9 @@ const G = (() => {
   // The final boss has 50 lives and giant cannons (the designer's rules). The Furnace's 28 is Claude's number.
   // Level Three (Claude's numbers): Sir Clank has 26 lives; a guard is a robot whose shield stops the first hit.
   // Level Two (Claude's numbers): Captain Cyclone has 25 lives; wind is how hard gusts push; twisterSpeed is how fast the tornado chases.
-  // the designer's rules: robbers have 1 life, robots 3; fists take 1, the cardboard sword 2, guns 5. The boss has bossBars x bossBar lives.
-  // Machine gun (the designer's rule): any villain has a 5% chance of dropping one, with 100 bullets, and a 5% chance of a shotgun instead. Claude's numbers: 20 shells, 8 pellets a shell, 1 life a pellet, or half that from a boss. Claude's numbers: a bullet takes 1, or half that from a boss
-  const RULES = { coins: 2, bossCoins: 20, mgChance: .05, mgBullets: 100, mgHit: 1, shotgunChance: .05, shells: 20, pellets: 8, hearts: 10, lives: { crook: 1, robot: 3, drone: 3, launcher: 3, glider: 1, guard: 3, bomber: 1, saucer: 3 }, bossBar: 10, fists: 1, sword: 2, gun: 5, sling: 2, stomp: 2, deflect: 5, gunShots: 4, disguise: 720, bossBars: 2, cyclone: 25, clank: 26, furnace: 28, final: 50, shell: 3, wind: .55, twisterSpeed: 1.3 };
+  // the designer's rules: robbers have 1 life, robots 3; fists take 1, the cardboard sword 2, a gun 2.5 (he halved every gun on 2027-01-01). The boss has bossBars x bossBar lives.
+  // Machine gun (the designer's rule): any villain has a 5% chance of dropping one, with 100 bullets, and a 5% chance of a shotgun instead. Claude's numbers: 20 shells, 8 pellets a shell, half a life a pellet. A bullet takes half a life too, and bosses take half of that from both
+  const RULES = { coins: 2, bossCoins: 20, mgChance: .05, mgBullets: 100, mgHit: .5, shotgunChance: .05, shells: 20, pellets: 8, pelletHit: .5, hearts: 10, lives: { crook: 1, robot: 3, drone: 3, launcher: 3, glider: 1, guard: 3, bomber: 1, saucer: 3 }, bossBar: 10, fists: 1, sword: 2, gun: 2.5, sling: 2, stomp: 2, deflect: 5, gunShots: 4, disguise: 720, bossBars: 2, cyclone: 25, clank: 26, furnace: 28, final: 50, shell: 3, wind: .55, twisterSpeed: 1.3 };
   // Hard (the designer's rule): half the hearts, and every enemy and boss has double the lives and fires double the projectiles
   const tough = () => run && run.hard ? 2 : 1;
   const SPEED = { run: 1.75, walk: 1.25, sneak: .75 }; // pixels a step; jumps always carry at running speed, so every gap works in both modes
@@ -100,7 +100,7 @@ const G = (() => {
     else if (run.cur === 'sling') { p.cd = 24; p.shoot = 10; SND.play('sling'); bullet('pellet', 4.8, { dmg: RULES.sling }); }
     else if (run.cur === 'mg') { p.cd = 6; p.shoot = 10; run.bullets--; SND.play('rattle'); const a = aim() + (Math.random() - .5) * .09; bullet('round', 7, { dmg: RULES.mgHit, light: 1 }, a);
       if (run.bullets <= 0) { run.weapons = run.weapons.filter(w => w !== 'mg'); run.cur = 'sword'; word('Out of bullets', mid(p), p.y - 14); } hud(); }
-    else if (run.cur === 'shotgun') { p.cd = 34; p.shoot = 12; run.shells--; SND.play('blast'); shake = Math.max(shake, 4); p.vx -= Math.cos(aim()) * 1.6; for (let i = 0; i < RULES.pellets; i++) bullet('buck', 6 + Math.random() * 1.2, { dmg: 1, light: 2, n: 24 }, aim() + (i - (RULES.pellets - 1) / 2) * .07);
+    else if (run.cur === 'shotgun') { p.cd = 34; p.shoot = 12; run.shells--; SND.play('blast'); shake = Math.max(shake, 4); p.vx -= Math.cos(aim()) * 1.6; for (let i = 0; i < RULES.pellets; i++) bullet('buck', 6 + Math.random() * 1.2, { dmg: RULES.pelletHit, light: 2, n: 24 }, aim() + (i - (RULES.pellets - 1) / 2) * .07);
       if (run.shells <= 0) { run.weapons = run.weapons.filter(w => w !== 'shotgun'); run.cur = 'sword'; word('Out of shells', mid(p), p.y - 14); } hud(); }
     else { p.cd = 20; p.shoot = 10; run.ammo--; SND.play('shot'); SND.play('crate'); p.vx -= Math.cos(aim()) * .8; bullet('shot', 6.5, { dmg: RULES.gun });
       if (run.ammo <= 0) { run.weapons = run.weapons.filter(w => w !== 'gun'); run.cur = 'sword'; word('Out of shots', mid(p), p.y - 14); } hud(); }
@@ -412,7 +412,7 @@ const G = (() => {
     else put(S[cur], (cur === 'gun' ? 4 : 5) - (p.shoot > 6 ? 2 : 0), cur === 'gun' ? -3 : -4);
     g.restore();
   }
-  function pips(f) { const n = RULES.lives[f.t] * tough(), x = Math.round(mid(f) - n * 2.5), y = Math.round(f.y - 8); g.fillStyle = INK; g.fillRect(x - 1, y - 1, n * 5 + 1, 6); for (let i = 0; i < n; i++) { g.fillStyle = i < f.hp ? '#ff4d5e' : '#5a4d70'; g.fillRect(x + i * 5, y, 4, 4); } }
+  function pips(f) { const n = RULES.lives[f.t] * tough(), x = Math.round(mid(f) - n * 2.5), y = Math.round(f.y - 8); g.fillStyle = INK; g.fillRect(x - 1, y - 1, n * 5 + 1, 6); for (let i = 0; i < n; i++) { g.fillStyle = '#5a4d70'; g.fillRect(x + i * 5, y, 4, 4); g.fillStyle = '#ff4d5e'; g.fillRect(x + i * 5, y, Math.ceil(clamp(f.hp - i, 0, 1) * 4), 4); } }
   const stars = (x, y) => { for (let i = 0; i < 3; i++) { const a = t / 9 + i * 2.1; g.fillStyle = INK; g.fillRect(Math.round(x + Math.cos(a) * 18) - 2, Math.round(y + Math.sin(a) * 4) - 2, 5, 5); g.fillStyle = '#ffd23f'; g.fillRect(Math.round(x + Math.cos(a) * 18) - 1, Math.round(y + Math.sin(a) * 4) - 1, 3, 3); } };
   // the designer's final boss, drawn in parts so that the spring can squash and stretch and the arms can bend
   function drawFinal(b) {
@@ -493,7 +493,7 @@ const G = (() => {
       g.globalAlpha = 1; if (wx.flash && !calm) { g.globalAlpha = wx.flash / 8 * .3; g.fillStyle = '#dfe9ff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
       if (wx.mode === 'warn' && t % 16 < 11) text(g, wx.dir > 0 ? 'Wind >>>' : '<<< Wind', W / 2, 40, '#c7ecf7'); }
     if (warn && t % 10 < 6) { const X = warn.left ? 4 : W - 14, d = warn.left ? 1 : -1; g.fillStyle = INK; g.fillRect(X - 1, warn.y - 6, 12, 13); g.fillStyle = '#ff4d5e'; g.fillRect(X, warn.y - 5, 10, 11); g.fillStyle = '#fff'; g.fillRect(X + 4, warn.y - 3, 2, 4); g.fillRect(X + 4, warn.y + 2, 2, 2); }
-    if (boss && !boss.dead) { text(g, L.arena.name, W / 2, 6); const two = tough(), n = boss.max / two, w = n > 34 ? 7 : n > 20 ? 9 : 10, x0 = Math.round(W / 2 - n * w / 2); for (let i = 0; i < n; i++) { const x = x0 + i * w; g.fillStyle = INK; g.fillRect(x - 1, 20, w, 8); g.fillStyle = i * two < boss.hp ? (i < n / 2 ? '#ff4d5e' : '#ff9f3f') : '#5a4d70'; g.fillRect(x, 21, w - 2, 6); if (two > 1 && boss.hp === i * two + 1) { g.fillStyle = '#5a4d70'; g.fillRect(x + (w >> 1), 21, w - 2 - (w >> 1), 6); } } }
+    if (boss && !boss.dead) { text(g, L.arena.name, W / 2, 6); const two = tough(), n = boss.max / two, w = n > 34 ? 7 : n > 20 ? 9 : 10, x0 = Math.round(W / 2 - n * w / 2); for (let i = 0; i < n; i++) { const x = x0 + i * w; g.fillStyle = INK; g.fillRect(x - 1, 20, w, 8); g.fillStyle = '#5a4d70'; g.fillRect(x, 21, w - 2, 6); g.fillStyle = i < n / 2 ? '#ff4d5e' : '#ff9f3f'; g.fillRect(x, 21, Math.ceil(clamp(boss.hp / two - i, 0, 1) * (w - 2)), 6); } }
     if (mouse && state === 'play') { const X = Math.round(mouse.x), Y = Math.round(mouse.y); for (const [c, o] of [[INK, 1], ['#ff4d5e', 0]]) { g.fillStyle = c; for (const [a, b, w, h] of [[-7, -1, 4, 2], [3, -1, 4, 2], [-1, -7, 2, 4], [-1, 3, 2, 4]]) g.fillRect(X + a - o, Y + b - o, w + o * 2, h + o * 2); } g.fillStyle = '#fff'; g.fillRect(X - 1, Y - 1, 2, 2); }
     if (msg) text(g, msg.s, W / 2, 62, '#ffd23f');
     if (view) { const k = out.k; view.imageSmoothingEnabled = false; view.drawImage(low, 0, 0, W * k, H * k); }
