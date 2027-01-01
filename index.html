@@ -17,7 +17,7 @@ button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--red);outline-offset:3px}
 [hidden]{display:none!important}
 main{min-height:100%;display:flex;flex-direction:column;gap:8px;padding:10px 16px 12px;max-width:1500px;margin:auto}
-#hud{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;min-height:52px}
+#hud{flex:none;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:4px 16px;min-height:52px}
 #hud b{font:400 14px/1.4 var(--px)}
 #hearts{display:flex;flex-wrap:wrap;gap:2px}
 .ic{display:inline-block;background:center/contain no-repeat;image-rendering:pixelated}
@@ -26,12 +26,15 @@ main{min-height:100%;display:flex;flex-direction:column;gap:8px;padding:10px 16p
 #suits{display:flex;gap:6px;flex-wrap:wrap}.slot{font:400 13px var(--px)}#suits .no .ic{filter:brightness(0);opacity:.35}
 #bag,#armor{display:flex;gap:6px;align-items:center}
 #top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-@media(min-width:601px) and (max-width:1330px) and (pointer:fine){#hud{min-height:96px;align-content:center}}
 .slot{height:44px;min-width:44px;padding:4px 6px;display:inline-flex;align-items:center;justify-content:center;gap:5px;background:var(--light);border:2px solid var(--edge);border-radius:4px}
 .slot .ic{width:28px;height:28px}
 .slot[aria-pressed=true]{background:var(--paper);border-color:var(--ink);box-shadow:inset 0 -4px var(--red)}
+@media(pointer:fine){#hud{column-gap:12px}#hud b{font-size:12px}#top{gap:6px}#bag,#suits{gap:4px}.slot{height:36px;min-width:34px;padding:2px 3px;gap:4px;font-size:12px}.slot .ic{width:24px;height:24px}}
+/* the screen's size comes only from the window, never from what is inside it */
+@media(pointer:fine) and (min-width:601px){#area{contain:size}}
+#pace,#mute{min-width:108px}
 #armor .ic{width:22px;height:22px}#armor .no{filter:brightness(0);opacity:.28}
-#status{font-weight:700;padding:2px 10px;background:var(--ink);color:var(--paper);border-radius:4px}#status.Spotted{background:var(--red);color:#fff}
+#status{position:absolute;left:8px;bottom:8px;pointer-events:none;font-weight:700;padding:2px 10px;background:var(--ink);color:var(--paper);border-radius:4px}#status.Spotted{background:var(--red);color:#fff}
 #area{flex:1;min-height:210px;display:grid;place-items:center}
 #tv{position:relative;background:var(--ink);border:10px solid var(--edge);border-radius:6px;box-shadow:0 0 0 4px var(--light),0 0 0 6px var(--edge)}
 #tv::before,#tv::after{content:"";position:absolute;width:84px;height:24px;background:#efe6cdd9;z-index:1;pointer-events:none}
@@ -68,11 +71,11 @@ kbd{font:400 14px/1.6 var(--px);display:inline-block;min-width:28px;text-align:c
     <div><div id="top"><b id="who">War World</b><div id="armor" role="img" aria-label="Armor"></div></div><div id="hearts" role="img"></div></div>
     <div id="bag"></div>
     <div id="suits"></div>
-    <span id="status" role="status" hidden></span>
   </div>
   <div id="area"><div id="tv">
     <canvas id="game" width="400" height="224" aria-label="Game screen"></canvas>
     <div id="hint" hidden></div>
+    <span id="status" role="status" hidden></span>
     <form id="title" class="over" autocomplete="off">
       <h1>War World</h1>
       <div class="note">
@@ -126,13 +129,21 @@ const NUM = ['One', 'Two', 'Three', 'Four', 'Five'];
 function choose(i) { level = LEVELS[i] ? i : 0; keep('ww-level', level); [...$('levels').children].forEach((b, n) => b.setAttribute('aria-pressed', n === level)); if (G.state === 'title') G.title(level); }
 $('levels').append(...LEVELS.map((l, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.textContent = 'Level ' + NUM[i]; b.title = l.name; b.onclick = () => choose(i); return b; }));
 
+// keep room at the top for the fullest the hearts and gear can get, so that picking things up never resizes the screen
+function reserve() {
+  const now = shown, e = $('hud'); if (!now) return; e.style.height = '';
+  G.on.hud({ hp: 45, max: 45, status: '', run: { ...G.newRun('WWWWWWWWWWWW'), hard: true, weapons: Object.keys(G.WEAPONS), ammo: 88, bullets: 888, scraps: 888, toys: 8, robotBox: 8, maskHat: 8, boots: true, armor: ['helmet', 'chest', 'gloves', 'boots', 'shield'] } }); let n = e.offsetHeight;
+  G.on.hud({ hp: 45, max: 45, status: '', run: { ...shown.run, suits: G.SUITS.map(s => s.id) } }); n = Math.max(n, e.offsetHeight);
+  e.style.height = n + 'px'; lastHud = ''; G.on.hud(now);
+}
 // place the screen so that it always fits
 const fit = () => { const a = $('area'), touch = matchMedia('(pointer:coarse)').matches, h = touch ? innerHeight * .62 : a.clientHeight - 12, w = Math.max(240, Math.min(a.clientWidth - 12, h * 400 / 224)); $('tv').style.width = w + 'px'; $('tv').style.height = (w - 20) * .56 + 20 + 'px'; };
-const areaWatch = new ResizeObserver(fit); areaWatch.observe($('area')); addEventListener('resize', fit); fit();
+const areaWatch = new ResizeObserver(fit); areaWatch.observe($('area')); addEventListener('resize', () => { reserve(); fit(); }); document.fonts?.addEventListener('loadingdone', () => { reserve(); fit(); }); fit();
 
 $('armor').append(...['a_helmet', 'a_chest', 'a_gloves', 'a_boots', 'a_shield'].map(k => { const e = cached(k); e.classList.add('no'); return e; }));
 const WI = { fists: 'fist', sword: 'sword', sling: 'sling', gun: 'gun', mg: 'mg' };
-G.on.hud = h => {
+let shown = null;
+G.on.hud = h => { shown = h;
   const r = h.run, key = JSON.stringify([h.hp, h.max, h.dis, h.disT / 60 | 0, h.status, r.weapons, r.cur, r.ammo, r.bullets, r.toys, r.robotBox, r.maskHat, r.scraps, r.armor, r.name, r.boots, r.suits, r.crooks, r.robots, r.walk, r.hard]); if (key === lastHud) return; lastHud = key;
   $('pace').textContent = r.walk ? 'Walking' : 'Running';
   $('who').textContent = (r.name || 'War World') + (r.hard ? ' (Hard)' : '');
@@ -180,7 +191,7 @@ for (const b of $('pad').querySelectorAll('button')) { const k = b.dataset.k, up
 
 const start = d => {
   G.boot($('game')); let s = d?.save; try { s ||= JSON.parse(localStorage.getItem('ww-save')); $('hero-name').value = d?.name || localStorage.getItem('ww-name') || ''; } catch {}
-  saved = valid(s) ? s : null; try { gear = goodGear(JSON.parse(localStorage.getItem('ww-gear'))); level = +localStorage.getItem('ww-level') || 0; } catch {} try { hard = localStorage.getItem('ww-hard') === '1'; } catch {} title(); choose(level); mode(hard);
+  saved = valid(s) ? s : null; try { gear = goodGear(JSON.parse(localStorage.getItem('ww-gear'))); level = +localStorage.getItem('ww-level') || 0; } catch {} try { hard = localStorage.getItem('ww-hard') === '1'; } catch {} title(); choose(level); mode(hard); reserve(); fit();
 };
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ save: saved, name: $('hero-name').value }));
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
