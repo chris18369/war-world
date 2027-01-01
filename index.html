@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>War World</title>
+<meta name="claude:search" content="War World is an 8-bit side-scrolling platform game, a run-and-jump adventure in the style of classic console platformers. The player names a kid who wants to be a knight, dodges flying shots, sneaks past robots and masked crooks, swaps weapons, earns iron, gold, diamond and titanium armor and wins cardboard armor from a boss at the end of each level. Five levels: a sunny meadow, the same meadow in a storm with a tornado, a stone castle with swinging maces, a volcano with lava and fireballs, and space with low gravity and the final boss. Shown on a screen cut out of a cardboard box. Played with a keyboard and mouse aiming, or touch buttons.">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{--card:#cf9a5b;--light:#e6b97e;--edge:#8f5f31;--ink:#2a1a12;--paper:#fff3d9;--red:#d62f3f;--px:"Press Start 2P",ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0;font-variant-ligatures:none}
+html,body{height:100%}
+body{margin:0;color-scheme:light;color:var(--ink);font:400 18px/1.35 "Pixelify Sans",ui-monospace,monospace;overflow-x:clip;
+ background:var(--card) repeating-linear-gradient(90deg,#0000 0 10px,#8f5f3122 10px 12px)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+[hidden]{display:none!important}
+main{min-height:100%;display:flex;flex-direction:column;gap:8px;padding:10px 16px 12px;max-width:1500px;margin:auto}
+#hud{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;min-height:52px}
+#hud b{font:400 14px/1.4 var(--px)}
+#hearts{display:flex;flex-wrap:wrap;gap:2px}
+.ic{display:inline-block;background:center/contain no-repeat;image-rendering:pixelated}
+#hearts .ic{width:20px;height:18px}
+#hearts.many{max-width:352px}#hearts.many .ic{width:16px;height:14px;margin-right:-.5px}
+#suits{display:flex;gap:6px;flex-wrap:wrap}.slot{font:400 13px var(--px)}#suits .no .ic{filter:brightness(0);opacity:.35}
+#bag,#armor{display:flex;gap:6px;align-items:center}
+#top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(min-width:601px) and (max-width:1330px) and (pointer:fine){#hud{min-height:96px;align-content:center}}
+.slot{height:44px;min-width:44px;padding:4px 6px;display:inline-flex;align-items:center;justify-content:center;gap:5px;background:var(--light);border:2px solid var(--edge);border-radius:4px}
+.slot .ic{width:28px;height:28px}
+.slot[aria-pressed=true]{background:var(--paper);border-color:var(--ink);box-shadow:inset 0 -4px var(--red)}
+#armor .ic{width:22px;height:22px}#armor .no{filter:brightness(0);opacity:.28}
+#status{font-weight:700;padding:2px 10px;background:var(--ink);color:var(--paper);border-radius:4px}#status.Spotted{background:var(--red);color:#fff}
+#area{flex:1;min-height:210px;display:grid;place-items:center}
+#tv{position:relative;background:var(--ink);border:10px solid var(--edge);border-radius:6px;box-shadow:0 0 0 4px var(--light),0 0 0 6px var(--edge)}
+#tv::before,#tv::after{content:"";position:absolute;width:84px;height:24px;background:#efe6cdd9;z-index:1;pointer-events:none}
+#tv::before{left:-34px;top:-16px;rotate:-28deg}#tv::after{right:-34px;bottom:-16px;rotate:-28deg}
+canvas{user-select:none;display:block;width:100%;height:100%;touch-action:none}
+#hint{position:absolute;left:50%;top:5%;translate:-50% 0;width:max-content;max-width:92%;padding:6px 14px;background:var(--paper);border:3px solid var(--ink);border-radius:4px;text-align:center;font-weight:600;pointer-events:none}
+.over{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:clamp(6px,1.6vh,16px);padding:10px;text-align:center;overflow:auto}
+.over.dim{background:#1d1630c9;color:#fff}
+h1{margin:0;font:400 clamp(26px,6.4vmin,56px)/1.1 var(--px);color:#fff;text-shadow:.09em 0 var(--ink),-.09em 0 var(--ink),0 .09em var(--ink),0 -.09em var(--ink),.09em .17em var(--ink),-.09em .17em var(--ink)}
+h2{margin:0;font:400 clamp(17px,4vmin,32px)/1.3 var(--px);overflow-wrap:anywhere}
+.note{background:var(--paper);border:3px solid var(--ink);border-radius:4px;color:var(--ink);padding:clamp(8px,2vmin,20px);width:min(480px,100%);display:grid;gap:10px}
+.note p{margin:0}.note label{font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+input{flex:1 1 150px;height:48px;padding:0 12px;font-size:20px;background:#fff;border:3px solid var(--ink);border-radius:4px}
+.go{height:48px;padding:0 20px;font-weight:700;font-size:20px;background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:4px}
+.pick{flex:1 1 120px;min-height:44px;padding:4px 6px;font-weight:600;background:var(--light);border:3px solid var(--edge);border-radius:4px}.pick[aria-pressed=true]{background:#fff;border-color:var(--ink);box-shadow:inset 0 -4px var(--red)}
+.go.alt{background:var(--light);color:var(--ink)}
+.stats{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 24px;margin:0}.stats div{display:flex;flex-direction:column-reverse}.stats dd{margin:0;font:400 18px/1.4 var(--px)}
+#prize{width:84px;height:76px}
+footer{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:center}
+kbd{font:400 14px/1.6 var(--px);display:inline-block;min-width:28px;text-align:center;padding:1px 7px;margin-right:4px;background:var(--paper);border:2px solid var(--ink);border-bottom-width:4px;border-radius:4px}
+.sys{min-height:44px;padding:0 12px;background:none;border:2px solid var(--edge);border-radius:4px;font-weight:600}
+#pad{display:none;justify-content:space-between;gap:10px;user-select:none;-webkit-user-select:none}
+#pad div{display:grid;gap:6px}#pad div:first-child{grid-template-columns:repeat(2,64px)}#pad div:last-child{grid-template-columns:repeat(3,minmax(52px,62px))}
+#pad button{height:54px;padding:0;background:var(--light);border:3px solid var(--ink);border-radius:8px;font-weight:700;font-size:16px;touch-action:none}
+#pad button.on{background:var(--paper)}#pad .big{background:var(--red);color:#fff}#pad .wide{grid-column:span 2}
+@media(pointer:coarse){#pad{display:flex}.keys{display:none}#area{flex:0 1 auto}}
+@media(max-width:600px){#tv::before,#tv::after{display:none}main{padding-inline:16px}.slot{min-width:44px;padding:3px}#hint{font-size:14px;padding:2px 8px;top:2%}#tv{border-width:6px}.over:not(.dim){padding:6px}#title.over,#won.over{position:static}#title .note,#won .note{font-size:16px}#title h1{padding:12px 0}#tv:has(#title:not([hidden])),#tv:has(#won:not([hidden])){height:auto!important}#tv:has(#title:not([hidden])) canvas,#tv:has(#won:not([hidden])) canvas{position:absolute;inset:0;object-fit:cover}#title,#won{position:relative!important}}
+</style>
+</head>
+<body>
+<main>
+  <div id="hud">
+    <div><div id="top"><b id="who">War World</b><div id="armor" role="img" aria-label="Armor"></div></div><div id="hearts" role="img"></div></div>
+    <div id="bag"></div>
+    <div id="suits"></div>
+    <span id="status" role="status" hidden></span>
+  </div>
+  <div id="area"><div id="tv">
+    <canvas id="game" width="400" height="224" aria-label="Game screen"></canvas>
+    <div id="hint" hidden></div>
+    <form id="title" class="over" autocomplete="off">
+      <h1>War World</h1>
+      <div class="note">
+        <p>One kid wants to be a knight, and a knight needs armor.</p>
+        <label for="hero-name">Name your hero</label>
+        <div class="row"><input id="hero-name" maxlength="12" spellcheck="false"><button class="go">Start</button></div>
+        <div class="row" id="levels" role="group" aria-label="Level"></div>
+        <p id="need" role="alert" hidden>Your hero needs a name first.</p>
+        <button type="button" id="cont" class="go alt" hidden></button>
+      </div>
+    </form>
+    <div id="paused" class="over dim" hidden><h2>Paused</h2><div class="row"><button class="go" id="resume">Keep going</button><button class="go alt" id="quit">Back to title</button></div></div>
+    <div id="won" class="over dim" hidden>
+      <span id="prize" class="ic"></span><h2 id="wonname"></h2>
+      <div class="note"><p id="wontext"></p><dl class="stats" id="stats"></dl><div class="row"><button class="go" id="next">Play Level Two</button><button class="go alt" id="again">Back to title</button></div></div>
+    </div>
+  </div></div>
+  <div id="pad" aria-label="Touch controls">
+    <div><button data-k="left" aria-label="Left">◀</button><button data-k="right" aria-label="Right">▶</button><button data-k="down" class="wide">Sneak</button></div>
+    <div><button data-k="toy">Toy</button><button data-k="wear" style="font-size:13px">Disguise</button><button data-k="swap">Swap</button><button data-k="attack" class="big">Hit</button><button data-k="jump" class="big wide">Jump</button></div>
+  </div>
+  <footer>
+    <span class="keys"><kbd>Arrow keys</kbd>move</span><span class="keys"><kbd>Space</kbd>jump</span><span class="keys"><kbd>6</kbd>or click: attack</span><span class="keys"><kbd>Mouse</kbd>aim</span><span class="keys"><kbd>1</kbd>next weapon</span><span class="keys"><kbd>5</kbd>sneak</span><span class="keys"><kbd>8</kbd>walk/run</span><span class="keys"><kbd>7</kbd>disguise</span><span class="keys"><kbd>2</kbd>wind-up mouse</span><span class="keys"><kbd>Enter</kbd>pause</span>
+    <button class="sys" id="pace">Running</button><button class="sys" id="pause">Pause</button><button class="sys" id="mute">Sound on</button>
+  </footer>
+</main>
+<script src="art.js"></script>
+<script src="audio.js"></script>
+<script src="level1.js"></script>
+<script src="level2.js"></script>
+<script src="level3.js"></script>
+<script src="level4.js"></script>
+<script src="level5.js"></script>
+<script src="game.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), S = ART.S, show = (id, v) => { $(id).hidden = !v; };
+const icon = s => { const e = document.createElement('span'); e.className = 'ic'; e.style.backgroundImage = ART.url(s); return e; };
+const urls = {}; const cached = k => { const e = document.createElement('span'); e.className = 'ic'; e.style.backgroundImage = urls[k] ||= ART.url(S[k]); return e; };
+let saved = null, lastHud = '';
+const store = r => { saved = r && JSON.parse(JSON.stringify(r)); try { r ? localStorage.setItem('ww-save', JSON.stringify(r)) : localStorage.removeItem('ww-save'); } catch {} };
+const valid = r => r && typeof r.name === 'string' && r.name && Array.isArray(r.weapons) && Array.isArray(r.taken) && Array.isArray(r.armor) && r.cp >= 0 && r.cp <= LEVELS[r.level || 0]?.checkpoints.length;
+// the gear the hero finished the last level with, so the next one can start with it
+let gear = null, level = 0; const goodGear = r => r && ['weapons', 'armor', 'suits'].every(k => Array.isArray(r[k])) ? r : null, keep = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const NUM = ['One', 'Two', 'Three', 'Four', 'Five'];
+function choose(i) { level = LEVELS[i] ? i : 0; keep('ww-level', level); [...$('levels').children].forEach((b, n) => b.setAttribute('aria-pressed', n === level)); if (G.state === 'title') G.title(level); }
+$('levels').append(...LEVELS.map((l, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.textContent = 'Level ' + NUM[i]; b.title = l.name; b.onclick = () => choose(i); return b; }));
+
+// place the screen so that it always fits
+const fit = () => { const a = $('area'), touch = matchMedia('(pointer:coarse)').matches, h = touch ? innerHeight * .62 : a.clientHeight - 12, w = Math.max(240, Math.min(a.clientWidth - 12, h * 400 / 224)); $('tv').style.width = w + 'px'; $('tv').style.height = (w - 20) * .56 + 20 + 'px'; };
+const areaWatch = new ResizeObserver(fit); areaWatch.observe($('area')); addEventListener('resize', fit); fit();
+
+$('armor').append(...['a_helmet', 'a_chest', 'a_gloves', 'a_boots', 'a_shield'].map(k => { const e = cached(k); e.classList.add('no'); return e; }));
+const WI = { fists: 'fist', sword: 'sword', sling: 'sling', gun: 'gun' };
+G.on.hud = h => {
+  const r = h.run, key = JSON.stringify([h.hp, h.max, h.dis, h.disT / 60 | 0, h.status, r.weapons, r.cur, r.ammo, r.toys, r.robotBox, r.maskHat, r.scraps, r.armor, r.name, r.boots, r.suits, r.crooks, r.robots, r.walk]); if (key === lastHud) return; lastHud = key;
+  $('pace').textContent = r.walk ? 'Walking' : 'Running';
+  $('who').textContent = r.name || 'War World';
+  $('hearts').replaceChildren(...Array.from({ length: h.max }, (_, i) => cached(i < h.hp ? 'heart' : 'heartOff'))); $('hearts').classList.toggle('many', h.max > 11); $('hearts').setAttribute('aria-label', h.hp + ' of ' + h.max + ' hearts');
+  const slot = (k, label, n) => { const e = document.createElement('span'); e.className = 'slot'; e.title = label; e.setAttribute('aria-label', label + (n != null ? ': ' + n : '')); e.append(cached(k)); if (n != null) e.append(n); return e; };
+  const ws = r.weapons.map(w => { const b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.title = G.WEAPONS[w]; b.setAttribute('aria-label', G.WEAPONS[w]); b.setAttribute('aria-pressed', w === r.cur); b.append(cached(WI[w])); if (w === 'gun') b.append(r.ammo); b.onclick = () => { G.pick(w); b.blur(); }; return b; });
+  const xs = [slot('scrap', 'Cardboard scraps', r.scraps)]; if (r.robotBox) xs.push(slot('robotBox', 'Robot disguises', r.robotBox)); if (r.maskHat) xs.push(slot('crook1', 'Crook disguises', r.maskHat)); if (r.toys) xs.push(slot('toy', 'Wind-up mice', r.toys)); if (r.boots) xs.push(slot('boots', 'Spring boots'));
+  $('bag').replaceChildren(...ws, ...xs); $('bag').style.flexWrap = 'wrap';
+  $('suits').replaceChildren(...G.SUITS.map(s => { const have = r.suits.includes(s.id), e = slot('suit_' + s.id, s.name + ', +' + s.hearts + ' hearts. ' + (have ? 'Won' : 'Beat ' + s.need + ' ' + s.kind), have ? '+' + s.hearts : Math.min(s.need, r[s.kind]) + '/' + s.need); e.classList.toggle('no', !have); return e; }));
+  [...$('armor').children].forEach((e, i) => e.classList.toggle('no', !r.armor.includes(['helmet', 'chest', 'gloves', 'boots', 'shield'][i]))); $('armor').setAttribute('aria-label', r.armor.length + ' of 5 armor pieces');
+  show('status', h.status); $('status').className = h.status; $('status').textContent = h.status + (h.dis ? ' ' + Math.ceil(h.disT / 60) : '');
+};
+const touchy = matchMedia('(pointer:coarse)').matches;
+G.on.hint = s => { show('hint', s); if (s) $('hint').replaceChildren(...(touchy && s.touch || s.text).split(/(\d)/).map(x => { if (!/^\d$/.test(x)) return x; const k = document.createElement('kbd'); k.textContent = x; return k; })); };
+G.on.save = store;
+G.on.won = (r, L) => {
+  const i = LEVELS.indexOf(L), more = i + 1 < LEVELS.length; gear = JSON.parse(JSON.stringify(r)); keep('ww-gear', JSON.stringify(gear)); $('wontext').textContent = L.won; show('next', more); if (more) { $('next').textContent = 'Play Level ' + NUM[i + 1]; $('next').onclick = () => { choose(i + 1); play(G.kit(r.name, i + 1, gear)); }; }
+  $('prize').style.backgroundImage = ART.url(S['a_' + L.armor]); $('wonname').textContent = r.armor.length > 4 && !more ? 'Arise, Sir ' + r.name + '!' : 'Well fought, ' + r.name + '!'; const s = Math.round(r.time / 60);
+  $('stats').replaceChildren(...[['Time', (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0')], ['Scraps', r.scraps], ['Villains beaten', r.kos], ['Hits taken', r.hurts]].map(([a, b]) => { const d = document.createElement('div'), t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; d.append(t, v); return d; }));
+  show('won', true); fit(); $(more ? 'next' : 'again').focus();
+};
+function play(r) { SND.start(); show('title', false); show('won', false); show('paused', false); document.activeElement?.blur(); G.clear(); lastHud = ''; G.begin(r); fit(); }
+function title() { G.title(level); show('paused', false); show('won', false); show('hint', false); show('title', true); show('cont', saved); if (saved) $('cont').textContent = 'Continue as ' + saved.name + ', Level ' + NUM[saved.level || 0]; fit(); }
+function pause(v) { if (G.state !== 'play' && G.state !== 'paused') return; const on = G.pause(v); show('paused', on); SND.music(!on, !!G.peek.boss); G.clear(); if (on) $('resume').focus(); else document.activeElement?.blur(); }
+$('title').addEventListener('submit', e => { e.preventDefault(); const n = $('hero-name').value.trim(); show('need', !n); if (!n) return $('hero-name').focus(); try { localStorage.setItem('ww-name', n); } catch {} store(null); play(G.kit(n, level, level && gear)); });
+$('cont').onclick = () => play(JSON.parse(JSON.stringify(saved)));
+$('again').onclick = title; $('quit').onclick = title; $('resume').onclick = () => pause(false); $('pause').onclick = () => pause(G.state === 'play');
+const mute = () => { $('mute').textContent = SND.muted ? 'Sound off' : 'Sound on'; }; $('pace').onclick = () => { G.pace(); $('pace').blur(); }; $('mute').onclick = () => { SND.toggle(); mute(); $('mute').blur(); }; mute();
+
+const MAP = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'jump', ArrowUp: 'jump', Space: 'jump', KeyS: 'down', ArrowDown: 'down', KeyJ: 'attack', KeyK: 'swap', KeyQ: 'wear', KeyE: 'toy', Digit8: 'pace', Numpad8: 'pace', Digit1: 'swap', Numpad1: 'swap', Digit6: 'attack', Numpad6: 'attack', Digit7: 'wear', Numpad7: 'wear', Digit2: 'toy', Numpad2: 'toy', Digit5: 'sneak', Numpad5: 'sneak' };
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/Enter$/.test(e.code)) { if (e.target.tagName !== 'BUTTON' && !e.repeat) { e.preventDefault(); pause(G.state === 'play'); } return; }
+  if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) return pause(G.state === 'play'); if (e.code === 'KeyM' && !e.repeat) return $('mute').click();
+  if (G.state !== 'play') return; const k = MAP[e.code]; if (!k) return; e.preventDefault(); if (!e.repeat) G.hit[k] = true; G.keys[k] = true;
+});
+addEventListener('keyup', e => { const k = MAP[e.code]; if (k) G.keys[k] = false; });
+addEventListener('blur', () => pause(true)); document.addEventListener('visibilitychange', () => document.hidden && pause(true));
+const point = e => { if (e.pointerType !== 'mouse') return G.aimAt(null); const r = $('game').getBoundingClientRect(); G.aimAt((e.clientX - r.left) / r.width * 400, (e.clientY - r.top) / r.height * 224); };
+addEventListener('pointermove', point); addEventListener('pointerdown', point, true); document.documentElement.addEventListener('mouseleave', () => G.aimAt(null));
+$('game').addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) G.hit.attack = G.state === 'play'; });
+for (const b of $('pad').querySelectorAll('button')) { const k = b.dataset.k, up = () => { G.keys[k] = false; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); if (G.state !== 'play') return; G.keys[k] = G.hit[k] = true; b.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) b.addEventListener(n, up); b.addEventListener('contextmenu', e => e.preventDefault()); }
+
+const start = d => {
+  G.boot($('game')); let s = d?.save; try { s ||= JSON.parse(localStorage.getItem('ww-save')); $('hero-name').value = d?.name || localStorage.getItem('ww-name') || ''; } catch {}
+  saved = valid(s) ? s : null; try { gear = goodGear(JSON.parse(localStorage.getItem('ww-gear'))); level = +localStorage.getItem('ww-level') || 0; } catch {} title(); choose(level); G.on.hud({ run: G.newRun(''), hp: 10, max: 10, status: '' });
+};
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ save: saved, name: $('hero-name').value }));
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
