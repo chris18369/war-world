@@ -7,7 +7,7 @@ const G = (() => {
   // the designer's rules: robbers have 1 life, robots 3; fists take 1, the cardboard sword 2, a gun 2.5 (he halved every gun on 2027-01-01). The boss has bossBars x bossBar lives.
   // Machine gun (the designer's rule): any villain has a 5% chance of dropping one, with 100 bullets, and a 5% chance of a shotgun instead. Claude's numbers: 20 shells, 8 pellets a shell, half a life a pellet. A bullet takes half a life too, and bosses take half of that from both
   const RULES = { coins: 2, bossCoins: 20, mgChance: .05, mgBullets: 100, mgHit: .5, shotgunChance: .05, shells: 20, pellets: 8, pelletHit: .5, hearts: 10, lives: { crook: 1, robot: 3, drone: 3, launcher: 3, glider: 1, guard: 3, bomber: 1, saucer: 3 }, bossBar: 10, fists: 1, sword: 2, gun: 2.5, sling: 2, stomp: 2, deflect: 5, gunShots: 4, disguise: 720, bossBars: 2, cyclone: 25, clank: 26, furnace: 28, final: 50, shell: 3, wind: .55, twisterSpeed: 1.3 };
-  // Hard (the designer's rule): half the hearts, and every enemy and boss has double the lives and fires double the projectiles
+  // Hard (the designer's rules): half the hearts; every enemy and boss has double the lives and fires double the projectiles; twice as many villains; and every boss gets back up for a second stage with double the lives of the first. Claude's choice: dying in the second stage starts him at the second stage again
   const tough = () => run && run.hard ? 2 : 1;
   const SPEED = { run: 1.75, walk: 1.25, sneak: .75 }; // pixels a step; jumps always carry at running speed, so every gap works in both modes
   // Suits of armor: beat this many of a kind of villain and the suit drops. Hearts add together.
@@ -24,7 +24,7 @@ const G = (() => {
   let cursor = null, mouse = null; // cursor: where the mouse points, in screen pixels. mouse: the same during play; null on touch screens or when the mouse leaves the page, which aims straight ahead
   const keys = {}, hit = {};
   const on = {}; // hooks the page fills in: hud, over, won, hint
-  const newRun = name => ({ name, level: 0, cp: 0, weapons: ['fists', 'sword'], cur: 'sword', ammo: 0, bullets: 0, shells: 0, boots: false, toys: 0, robotBox: 0, maskHat: 0, taken: [], scraps: 0, kos: 0, hurts: 0, time: 0, armor: [], suits: [], crooks: 0, robots: 0, walk: false, hard: false });
+  const newRun = name => ({ name, level: 0, cp: 0, weapons: ['fists', 'sword'], cur: 'sword', ammo: 0, bullets: 0, shells: 0, boots: false, toys: 0, robotBox: 0, maskHat: 0, taken: [], scraps: 0, kos: 0, hurts: 0, time: 0, armor: [], suits: [], crooks: 0, robots: 0, walk: false, hard: false, stage: 0 });
 
   // what the hero brings into a level: his gear from the last one, or a starter bag if he jumps straight in
   const kit = (name, level, old) => { const r = Object.assign(newRun(name), { level }); if (!level) return r;
@@ -34,13 +34,21 @@ const G = (() => {
     r.armor = [...new Set([...armor, ...r.armor])]; r.suits = [...new Set([...suits, ...r.suits])]; r.crooks = Math.max(crooks, r.crooks); r.robots = Math.max(robots, r.robots); r.boots = true; if (!r.weapons.includes('sling')) r.weapons.splice(2, 0, 'sling'); return r; };
   function loadLevel(i) { L = LEVELS[i]; L.base ??= L.map.map(r => r.slice()); L.map = L.base.map(r => r.slice()); day ||= ART.meadow(W, H); L.land ||= ART.terrain(L, T); land = L.land; bg = L.theme ? L.sky ||= ART[L.theme](W, H, day) : day; dark = null; if (L.storm) { bg = L.sky ||= ART.storm(W, H, day); dark = L.dark ||= ART.dusk(land, '#7482b4'); } SND.level(i); L.total ??= L.spawns.filter(s => s.t === 'scrap').length; }
   const SIZE = { robot: [14, 22], drone: [14, 22], crook: [12, 22], launcher: [14, 13], glider: [12, 22], guard: [14, 23], bomber: [12, 22], saucer: [26, 13] }, crooked = f => f.t === 'crook' || f.t === 'glider' || f.t === 'bomber';
+  // Hard: a partner for a villain, a few steps away on the same footing
+  function partner(f) {
+    const air = f.t === 'drone' || f.t === 'glider' || f.t === 'saucer', spiky = x => (L.spikes || []).some(([a, , n]) => x + f.w > a * T - 4 && x < (a + n) * T + 4);
+    for (const d of [34, -34, 46, -46, 26, -26, 60, -60, 18, -18]) { const x = f.x + d, y = f.y + (air ? (d > 0 ? -14 : 14) : 0); if (x < 24 || y < 8) continue;
+      let ok = true; for (let i = 0; i <= 4 && ok; i++) { const X = x + f.w * i / 4; for (let Y = y + 1; Y < y + f.h; Y += 7) if (solid(X, Y)) ok = false; if (solid(X, y + f.h - 1)) ok = false; if (!air && !tile(X, f.y + f.h + 4)) ok = false; } if (!air && spiky(x)) ok = false;
+      if (ok) return { ...f, x, y, hx: f.hx + d, hy: f.hy + y - f.y, cd: f.cd + 38, t0: f.t0 + 60 }; }
+    return { ...f, x: f.x + 7, hx: f.hx + 7, cd: f.cd + 38, t0: f.t0 + 60 };
+  }
   function populate() {
     foes = []; items = []; shots = []; echo = []; fx = []; words = []; toy = null; warn = null; boss = null; arena = false; amb = 120; wx = { mode: 'still', n: 120, dir: 1, push: 0, zap: 150, strikes: [], flash: 0, tor: null, chased: false, clear: 0, calm: false };
     movers = (L.movers || []).map(([x, y, x2, y2, n, time]) => ({ a: [x * T, y * T], b: [x2 * T, y2 * T], w: n * T, h: 9, time, x: x * T, y: y * T, dx: 0, dy: 0 })); clock = 0;
     for (const k in crumbs) { const [x, y] = k.split(','); if (L.base[y]?.[x] === 4) L.map[y][x] = 4; } crumbs = {};
     for (const id of run.taken) if (id[0] === '#') { const [x, y] = id.slice(1).split(','); L.map[y][x] = 0; }
     for (const s of L.spawns) {
-      if (SIZE[s.t]) { const [w, h] = SIZE[s.t]; foes.push({ t: s.t, x: s.x * T + 8 - w / 2, y: s.y * T - h, hx: s.x * T, hy: s.y * T - h, w, h, vx: 0, vy: 0, dir: -1, hp: RULES.lives[s.t] * tough(), hurt: 0, alert: 0, mad: 0, cd: 60 + s.x % 5 * 12, t0: s.x * 37, stun: 0, shield: s.t === 'guard' }); }
+      if (SIZE[s.t]) { const [w, h] = SIZE[s.t]; foes.push({ t: s.t, x: s.x * T + 8 - w / 2, y: s.y * T - h, hx: s.x * T, hy: s.y * T - h, w, h, vx: 0, vy: 0, dir: -1, hp: RULES.lives[s.t] * tough(), hurt: 0, alert: 0, mad: 0, cd: 60 + s.x % 5 * 12, t0: s.x * 37, stun: 0, shield: s.t === 'guard' }); if (run.hard) foes.push(partner(foes[foes.length - 1])); }
       else if (!run.taken.includes(s.id)) items.push({ t: s.t, id: s.id, must: s.must, x: s.x * T + 8, y: s.y * T - 7, vy: 0, fixed: true });
     }
   }
@@ -110,6 +118,7 @@ const G = (() => {
   const bullet = (t, v, o, a = aim()) => { const c = Math.cos(a), n = Math.sin(a); shots.push(shot(t, mid(p) + c * 11, handY() + n * 11, c * v, n * v, { mine: 1, ...o })); };
   const reach = () => mouse ? (([n, d]) => ({ x: mid(p) + Math.cos(aim()) * d - n / 2, y: handY() - 2 + Math.sin(aim()) * d - n / 2, w: n, h: n }))(run.cur === 'sword' ? [28, 13] : [17, 9]) : run.cur === 'sword' ? { x: p.dir > 0 ? p.x + 4 : p.x - 20, y: p.y - 5, w: 26, h: p.h + 5 } : { x: p.dir > 0 ? p.x + 4 : p.x - 9, y: p.y + 1, w: 15, h: p.h - 4 };
   function damage(f, n, x, sneaky, light) { // light: a machine gun bullet, which doesn't stop the action and barely counts toward a boss shoving the hero away. 2: a shotgun pellet, which adds its number to the last one's
+    if (f.rise) return; // getting back up for the second stage
     if (light && f === boss && (f.ping = !f.ping)) { puff(x, f.y + f.h / 2, '#c9d7e3', 2, 1); return; } // bosses are armored: it takes two bullets or pellets to cost one a life
     if (f.shield) { f.shield = false; f.stun = 30; f.mad = 150; f.dir = mid(f) > x ? -1 : 1; f.vx = -f.dir * 1.2; freeze = 3; SND.play('clank'); word('Clang!', mid(f), f.y - 12, '#c5f2ff'); fx.push({ pic: S.shield, x: mid(f), y: f.y + 6, vx: -f.dir * 2, vy: -4, n: 70 }); return; } // the first hit only knocks the shield away
     if (sneaky && f.t !== 'launcher' && f !== boss) { n *= 2; word('Sneak attack!', mid(f), f.y - 22, '#ffd23f'); }
@@ -158,7 +167,7 @@ const G = (() => {
       for (let x = Math.floor(r.x / T); x <= Math.floor((r.x + r.w) / T); x++) for (let y = Math.floor(r.y / T); y <= Math.floor((r.y + r.h) / T); y++) breakCrate(x, y);
     }
     L.checkpoints.forEach((c, i) => { if (i + 1 > run.cp && p.x > c[0] * T) { run.cp = i + 1; p.hp = Math.min(maxHp(), p.hp + 2); SND.play('check'); word('Checkpoint', c[0] * T + 8, c[1] * T - 40, '#ffd23f'); hud(); on.save?.(run); } });
-    if (!arena && L.arena && !boss && p.x > L.arena.trigger * T) { arena = true; const [x, y] = L.arena.boss; const kind = L.arena.kind, h = { baron: 41, cyclone: 34, clank: 42, furnace: 44, final: 100 }[kind]; boss = { t: 'boss', kind: L.arena.kind, x: x * T - 14, y: -40, floor: y * T - h, w: 28, h, max: (RULES[kind] || RULES.bossBar * RULES.bossBars) * tough(), vx: 0, vy: 0, dir: -1, hurt: 0, mode: 'drop', n: 0, last: '' }; boss.hp = boss.max; shots = []; warn = null; SND.music(true, true); say(L.arena.name + '!', 120); }
+    if (!arena && L.arena && !boss && p.x > L.arena.trigger * T) { arena = true; const [x, y] = L.arena.boss; const kind = L.arena.kind, h = { baron: 41, cyclone: 34, clank: 42, furnace: 44, final: 100 }[kind]; boss = { t: 'boss', kind: L.arena.kind, x: x * T - 14, y: -40, floor: y * T - h, w: 28, h, max: (RULES[kind] || RULES.bossBar * RULES.bossBars) * tough(), vx: 0, vy: 0, dir: -1, hurt: 0, mode: 'drop', n: 0, last: '' }; boss.hp = boss.max; boss.bars = boss.max / tough(); if (run.hard && run.stage) { boss.second = true; boss.max *= 2; boss.hp = boss.max; } shots = []; warn = null; SND.music(true, true); say(L.arena.name + '!', 120); }
   }
 
   // ---- villains ----
@@ -203,6 +212,9 @@ const G = (() => {
   // the end of any boss: bangs, then the prize. True while it is going on
   function beaten(b) {
     if (b.dead) { b.dead++; if (b.dead % 7 === 0 && b.dead < 90) { puff(b.x + Math.random() * 28, b.y + Math.random() * 40, ['#ffd23f', '#ff7a2f', '#fff'][b.dead % 3], 14, 3); SND.play('crate'); shake = 4; } if (b.dead === 92) { SND.play('ko'); SND.music(false); wx.calm = true; for (let i = 0; i < RULES.bossCoins; i++) drop('coin', mid(b), b.y + 20, (Math.random() - .5) * 6); const [x, y] = L.arena.prize; items.push({ t: 'prize', x: x * T, y: 40, vy: 0, vx: 0, land: y * T - 12, age: 0 }); say(L.cheer, 140); } return true; }
+    if (b.hp <= 0 && run.hard && !b.second) { b.second = true; b.rise = 110; b.max *= 2; shots = []; echo = []; wx.strikes = []; wx.mode = 'still'; run.stage = 1; on.save?.(run); SND.play('slam'); SND.play('dead'); shake = 12; say('Second stage!', 130); for (const d of [-1, 0, 1]) drop('heart', mid(p) + d * 16, p.y, d); }
+    if (b.rise) { b.rise--; b.hp = Math.max(1, Math.round(b.max * (1 - b.rise / 110))); if (b.rise % 8 === 0) { puff(mid(b) + (Math.random() - .5) * 40, b.y + Math.random() * b.h, b.rise % 16 ? '#c77dff' : '#ff4d5e', 8, 2); shake = Math.max(shake, 3); } if (!b.rise) { Object.assign(b, { hp: b.max, mode: 'drop', n: 0, vx: 0, vy: 0, fed: 0, took: 0, shots: 0, hops: 0, laps: 0, again: false }); SND.play('boom'); } return true; }
+    if (b.second && b.n % 12 === 0) puff(mid(b) + (Math.random() - .5) * 30, b.y + Math.random() * b.h, '#c77dff', 2, 1);
     if (b.hp <= 0) { b.dead = 1; shots = []; wx.strikes = []; wx.mode = 'still'; run.kos++; SND.play('slam'); return true; }
   }
   function bump(b) { if (p.dead || !hitBox(p, b)) return; const d = mid(p) - mid(b); if (p.vy > .6 && p.y + p.h < b.y + 14) { p.vy = -4.35; p.vx = d < 0 ? -2.4 : 2.4; p.knock = 10; damage(b, RULES.stomp, mid(p)); } else if (b.mode !== 'dizzy') hurt(cruel() ? 2 : 1, mid(b)); }
@@ -493,7 +505,7 @@ const G = (() => {
       g.globalAlpha = 1; if (wx.flash && !calm) { g.globalAlpha = wx.flash / 8 * .3; g.fillStyle = '#dfe9ff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
       if (wx.mode === 'warn' && t % 16 < 11) text(g, wx.dir > 0 ? 'Wind >>>' : '<<< Wind', W / 2, 40, '#c7ecf7'); }
     if (warn && t % 10 < 6) { const X = warn.left ? 4 : W - 14, d = warn.left ? 1 : -1; g.fillStyle = INK; g.fillRect(X - 1, warn.y - 6, 12, 13); g.fillStyle = '#ff4d5e'; g.fillRect(X, warn.y - 5, 10, 11); g.fillStyle = '#fff'; g.fillRect(X + 4, warn.y - 3, 2, 4); g.fillRect(X + 4, warn.y + 2, 2, 2); }
-    if (boss && !boss.dead) { text(g, L.arena.name, W / 2, 6); const two = tough(), n = boss.max / two, w = n > 34 ? 7 : n > 20 ? 9 : 10, x0 = Math.round(W / 2 - n * w / 2); for (let i = 0; i < n; i++) { const x = x0 + i * w; g.fillStyle = INK; g.fillRect(x - 1, 20, w, 8); g.fillStyle = '#5a4d70'; g.fillRect(x, 21, w - 2, 6); g.fillStyle = i < n / 2 ? '#ff4d5e' : '#ff9f3f'; g.fillRect(x, 21, Math.ceil(clamp(boss.hp / two - i, 0, 1) * (w - 2)), 6); } }
+    if (boss && !boss.dead) { text(g, L.arena.name + (boss.second ? ': stage 2' : ''), W / 2, 6); const n = boss.bars, two = boss.max / n, w = n > 34 ? 7 : n > 20 ? 9 : 10, x0 = Math.round(W / 2 - n * w / 2); for (let i = 0; i < n; i++) { const x = x0 + i * w; g.fillStyle = INK; g.fillRect(x - 1, 20, w, 8); g.fillStyle = '#5a4d70'; g.fillRect(x, 21, w - 2, 6); g.fillStyle = boss.second ? (i < n / 2 ? '#d6336c' : '#c77dff') : i < n / 2 ? '#ff4d5e' : '#ff9f3f'; g.fillRect(x, 21, Math.ceil(clamp(boss.hp / two - i, 0, 1) * (w - 2)), 6); } }
     if (mouse && state === 'play') { const X = Math.round(mouse.x), Y = Math.round(mouse.y); for (const [c, o] of [[INK, 1], ['#ff4d5e', 0]]) { g.fillStyle = c; for (const [a, b, w, h] of [[-7, -1, 4, 2], [3, -1, 4, 2], [-1, -7, 2, 4], [-1, 3, 2, 4]]) g.fillRect(X + a - o, Y + b - o, w + o * 2, h + o * 2); } g.fillStyle = '#fff'; g.fillRect(X - 1, Y - 1, 2, 2); }
     if (msg) text(g, msg.s, W / 2, 62, '#ffd23f');
     if (view) { const k = out.k; view.imageSmoothingEnabled = false; view.drawImage(low, 0, 0, W * k, H * k); }

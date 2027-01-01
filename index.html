@@ -111,14 +111,14 @@ kbd{font:400 14px/1.6 var(--px);display:inline-block;min-width:28px;text-align:c
     <button class="sys" id="pace">Running</button><button class="sys" id="pause">Pause</button><button class="sys" id="mute">Sound on</button>
   </footer>
 </main>
-<script src="art.js?v=064d0a7c"></script>
-<script src="audio.js?v=064d0a7c"></script>
-<script src="level1.js?v=064d0a7c"></script>
-<script src="level2.js?v=064d0a7c"></script>
-<script src="level3.js?v=064d0a7c"></script>
-<script src="level4.js?v=064d0a7c"></script>
-<script src="level5.js?v=064d0a7c"></script>
-<script src="game.js?v=064d0a7c"></script>
+<script src="art.js?v=00b61dd0"></script>
+<script src="audio.js?v=00b61dd0"></script>
+<script src="level1.js?v=00b61dd0"></script>
+<script src="level2.js?v=00b61dd0"></script>
+<script src="level3.js?v=00b61dd0"></script>
+<script src="level4.js?v=00b61dd0"></script>
+<script src="level5.js?v=00b61dd0"></script>
+<script src="game.js?v=00b61dd0"></script>
 <script>
 {
 const $ = id => document.getElementById(id), S = ART.S, show = (id, v) => { $(id).hidden = !v; };
@@ -130,7 +130,7 @@ const valid = r => r && typeof r.name === 'string' && r.name && Array.isArray(r.
 // the gear the hero finished the last level with, so the next one can start with it
 let gear = null, level = 0; const goodGear = r => r && ['weapons', 'armor', 'suits'].every(k => Array.isArray(r[k])) ? r : null, keep = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 let hard = false; // the difficulty picked on the title screen
-function mode(v) { hard = !!v; keep('ww-hard', hard ? 1 : 0); [...$('modes').children].forEach((b, n) => b.setAttribute('aria-pressed', !!n === hard)); $('mode-text').textContent = hard ? 'Half the hearts. Enemies have double health and shoot double.' : 'The usual hearts and enemies.'; if (G.state === 'title') G.on.hud({ run: G.newRun(''), hp: hard ? 5 : 10, max: hard ? 5 : 10, status: '' }); }
+function mode(v) { hard = !!v; keep('ww-hard', hard ? 1 : 0); [...$('modes').children].forEach((b, n) => b.setAttribute('aria-pressed', !!n === hard)); $('mode-text').textContent = hard ? 'Half the hearts. Double the enemies, health and shots. Bosses get back up.' : 'The usual hearts and enemies.'; if (G.state === 'title') G.on.hud({ run: G.newRun(''), hp: hard ? 5 : 10, max: hard ? 5 : 10, status: '' }); }
 [...$('modes').children].forEach((b, n) => b.onclick = () => mode(n));
 const NUM = ['One', 'Two', 'Three', 'Four', 'Five'];
 function choose(i) { level = LEVELS[i] ? i : 0; keep('ww-level', level); [...$('levels').children].forEach((b, n) => b.setAttribute('aria-pressed', n === level)); if (G.state === 'title') G.title(level); }
